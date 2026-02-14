@@ -1,7 +1,7 @@
 /**
  * QuestTracker – tracks active quest state and validates terminal steps
  */
-import { QUEST_DEFINITIONS } from '../data/quests.js';
+import { QUEST_DEFINITIONS } from '../data/quests/index.js';
 
 export default class QuestTracker {
     constructor(emitter) {
@@ -119,9 +119,9 @@ export default class QuestTracker {
             };
         }
 
-        // Check if args match (if required)
-        const expectedArgs = currentStep.resolvedArgs ? currentStep.resolvedArgs.trim() : '';
-        const providedArgs = args ? args.trim() : '';
+        // Check if args match (if required) - normalize whitespace for robustness
+        const expectedArgs = currentStep.resolvedArgs ? currentStep.resolvedArgs.replace(/\s+/g, ' ').trim() : '';
+        const providedArgs = args ? args.replace(/\s+/g, ' ').trim() : '';
 
         if (expectedArgs && providedArgs !== expectedArgs) {
             return {
