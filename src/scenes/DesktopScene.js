@@ -13,9 +13,11 @@ export default class DesktopScene extends Phaser.Scene {
         this._onThreatAutoBlocked = this._onThreatAutoBlocked.bind(this);
         this._onThreatDamage = this._onThreatDamage.bind(this);
         this._onQuestCompleted = this._onQuestCompleted.bind(this);
+        this._onNpcMessage = this._onNpcMessage.bind(this);
     }
 
     create() {
+        // Background
         this.cameras.main.setBackgroundColor('#0a0a0a');
         this.cameras.main.fadeIn(400);
 
@@ -26,6 +28,7 @@ export default class DesktopScene extends Phaser.Scene {
         this.questTracker = systems.questTracker;
         this.defenseSystem = systems.defense;
         this.toolSystem = systems.tools;
+        this.npcSystem = systems.npcSystem;
         this.emitter = systems.emitter;
 
         this._createScanlines();
@@ -46,7 +49,22 @@ export default class DesktopScene extends Phaser.Scene {
         this.emitter.on('threat-damage', this._onThreatDamage);
         this.emitter.on('quest-completed', this._onQuestCompleted);
 
+        // NPC message notification (bound method for proper cleanup)
+        this.emitter.on('npc-message', this._onNpcMessage);
+
+        // Register shutdown handler so event listeners get cleaned up on scene switch
+        this.events.once('shutdown', this.shutdown, this);
+
         this._updateStatusBar();
+
+        // Check if game was reset due to corruption
+        if (window.HackerOS_ResetReason) {
+            this.time.delayedCall(1000, () => {
+                this._showNotification(`⚠ SAVE RESET: ${window.HackerOS_ResetReason}`, '#ff0000');
+                // Clear it so it doesn't show on every scene switch
+                window.HackerOS_ResetReason = null;
+            });
+        }
 
         // Passive income tick + threat check (every 10s)
         this.time.addEvent({
@@ -59,6 +77,7 @@ export default class DesktopScene extends Phaser.Scene {
                 const earned = this.economy.tickPassiveIncome(botnetLevel);
                 if (earned > 0) {
                     this._showNotification(`🤖 Botnet: +${earned} credits`, '#00ccff');
+                    this.registry.events.emit('save-game');
                 }
                 // Threat check
                 this.defenseSystem.checkForThreats(
@@ -83,11 +102,13 @@ export default class DesktopScene extends Phaser.Scene {
     _onThreatAutoBlocked(data) {
         if (!this.scene.isActive()) return;
         this._showNotification(`🛡 ${data.message}`, '#00ff00');
+        this.registry.events.emit('save-game');
     }
 
     _onThreatDamage(data) {
         if (!this.scene.isActive()) return;
         this._showNotification(`${data.threat.icon} ${data.message}`, '#ff4444');
+        this.registry.events.emit('save-game');
     }
 
     _onQuestCompleted(result) {
@@ -144,11 +165,22 @@ export default class DesktopScene extends Phaser.Scene {
             { x: 130, y: 280, icon: '>_', label: 'Terminal', scene: 'TerminalScene' },
             { x: 310, y: 280, icon: '⬆', label: 'Upgrades', scene: 'UpgradeScene' },
             { x: 490, y: 280, icon: '◆', label: 'DarkNet\nContracts', scene: 'MissionScene' },
+            { x: 670, y: 280, icon: '💬', label: 'Messenger', scene: 'MessengerScene' },
         ];
 
         iconData.forEach(data => {
             this._createIcon(data.x, data.y, data.icon, data.label, data.scene);
         });
+
+        // Messenger notification badge
+        this.messengerBadge = this.add.text(710, 240, '', {
+            fontFamily: '"Courier New", monospace',
+            fontSize: '12px',
+            color: '#ffffff',
+            backgroundColor: '#ff0000',
+            padding: { x: 4, y: 2 }
+        }).setDepth(50).setVisible(false);
+        this._updateMessengerBadge();
     }
 
     _createIcon(x, y, icon, label, sceneKey) {
@@ -200,10 +232,7 @@ export default class DesktopScene extends Phaser.Scene {
         });
 
         hitZone.on('pointerdown', () => {
-            this.cameras.main.fadeOut(200, 0, 0, 0);
-            this.time.delayedCall(200, () => {
-                this.scene.start(sceneKey);
-            });
+            this.scene.start(sceneKey);
         });
     }
 
@@ -310,7 +339,17 @@ export default class DesktopScene extends Phaser.Scene {
     }
 
     _checkHeatBust() {
-        this._showNotification('⚠ BUSTED! Heat maxed out! Reputation lost!', '#ff4444');
+        const credits = this.economy.getCredits();
+        const rep = this.reputation.reputation;
+        this._showNotification(
+            `🚨 BUSTED! Heat maxed out!\n` +
+            `  -20 reputation (now ${rep})\n` +
+            `  Heat reset to 30%\n` +
+            `  Stay low or upgrade your proxy/firewall!`,
+            '#ff4444'
+        );
+        this._updateStatusBar();
+        this.registry.events.emit('save-game');
     }
 
     _showNotification(message, color = '#ffff00') {
@@ -337,6 +376,22 @@ export default class DesktopScene extends Phaser.Scene {
         });
     }
 
+    _updateMessengerBadge() {
+        if (!this.messengerBadge || !this.npcSystem) return;
+        const count = this.npcSystem.getUnreadCount();
+        if (count > 0) {
+            this.messengerBadge.setText(` ${count} `).setVisible(true);
+        } else {
+            this.messengerBadge.setVisible(false);
+        }
+    }
+
+    _onNpcMessage(data) {
+        if (!this.scene.isActive()) return;
+        this._showNotification(`💬 ${data.handle}: ${data.text}`, data.color || '#00ff00');
+        this._updateMessengerBadge();
+    }
+
     shutdown() {
         if (this.emitter) {
             this.emitter.off('credits-changed', this._updateStatusBar);
@@ -349,6 +404,7 @@ export default class DesktopScene extends Phaser.Scene {
             this.emitter.off('threat-auto-blocked', this._onThreatAutoBlocked);
             this.emitter.off('threat-damage', this._onThreatDamage);
             this.emitter.off('quest-completed', this._onQuestCompleted);
+            this.emitter.off('npc-message', this._onNpcMessage);
         }
     }
 }

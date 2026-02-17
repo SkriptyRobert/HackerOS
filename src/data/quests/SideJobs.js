@@ -16,8 +16,8 @@ export const SIDE_JOBS = [
         repeatable: true,
         generateTargets: () => ({ targetFile: 'data-file-' + Math.floor(Math.random() * 999) + '.csv' }),
         steps: [
-            { command: 'download', argsTemplate: '{targetFile}', description: 'Download raw data' },
-            { command: 'upload', argsTemplate: '{targetFile}', description: 'Upload processed data' }
+            { command: 'download', argsTemplate: '{targetFile}', description: 'Download raw data', validation: 'any' },
+            { command: 'upload', argsTemplate: '{targetFile}', description: 'Upload processed data', validation: 'any' }
         ]
     },
     {
@@ -34,8 +34,8 @@ export const SIDE_JOBS = [
         repeatable: true,
         generateTargets: () => ({ targetList: 'email-list-' + Math.floor(Math.random() * 999) + '.txt' }),
         steps: [
-            { command: 'download', argsTemplate: '{targetList}', description: 'Download email list' },
-            { command: 'upload', argsTemplate: 'spam_payload.exe', description: 'Upload spam bot' }
+            { command: 'download', argsTemplate: '{targetList}', description: 'Download email list', validation: 'any' },
+            { command: 'upload', argsTemplate: 'spam_payload.exe', description: 'Upload spam bot', validation: 'any' }
         ]
     }
 ];

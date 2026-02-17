@@ -152,4 +152,11 @@ export default class TerminalScene extends Phaser.Scene {
             this.ui.addLine(`${threat.icon} ACTIVE THREAT: ${threat.name}`, '#ff4444');
         }
     }
+
+    shutdown() {
+        // Critical: remove keyboard listener to prevent duplicates on scene restart
+        if (this.input && this.input.keyboard) {
+            this.input.keyboard.off('keydown', this._handleInput);
+        }
+    }
 }

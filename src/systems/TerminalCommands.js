@@ -1,3 +1,6 @@
+import NetworkCommands from './NetworkCommands.js';
+import SystemCommands from './SystemCommands.js';
+
 /**
  * TerminalCommands - Handles execution of hacking and system commands.
  */
@@ -16,6 +19,10 @@ export default class TerminalCommands {
         this.questTracker = systems.questTracker;
         this.upgradeSystem = systems.upgrades;
         this.defenseSystem = systems.defense;
+        this.networkSim = systems.networkSim;
+
+        this.netCmds = new NetworkCommands(scene, ui, systems);
+        this.sysCmds = new SystemCommands(scene, ui, systems);
     }
 
     execute(cmdString) {
@@ -26,12 +33,11 @@ export default class TerminalCommands {
         const command = parts[0].toLowerCase();
         const args = parts.slice(1).join(' ');
 
-        // Check for defense counter first
         if (this.defenseSystem.hasActiveThreat()) {
             const counterResult = this.defenseSystem.counterThreat(command);
             if (counterResult) {
                 if (counterResult.success) {
-                    this.ui.addLine(`[DEFENSE] ✓ ${counterResult.message}`, '#00ff00');
+                    this.ui.addLine(`[DEFENSE] \u2713 ${counterResult.message}`, '#00ff00');
                     this.scene._autoSave();
                     return;
                 } else if (counterResult.partial) {
@@ -41,239 +47,134 @@ export default class TerminalCommands {
             }
         }
 
-        // Dispatch
-        if (this[command]) {
-            this[command](args);
-        } else {
-            this.handleUnknown(command);
-        }
-    }
-
-    handleUnknown(command) {
-        // Map common hacking commands to methods if not directly matched by name
-        const commandMap = {
-            'nmap': 'nmap', 'bruteforce': 'bruteforce', 'crack': 'crack',
-            'sniff': 'sniff', 'exploit': 'exploit', 'wifi-crack': 'wifiCrack',
-            'sqlinject': 'sqlInject', 'webaudit': 'webAudit', 'download': 'download',
-            'upload': 'upload', 'anonymize': 'anonymize', 'vpn-connect': 'vpnConnect',
-            'implant': 'implant', 'encrypt': 'encrypt',
-            'status': 'status', 'tools': 'tools', 'help': 'help',
-            'clear': 'clear', 'back': 'back', 'disconnect': 'disconnect', 'abandon': 'abandon'
+        const aliases = {
+            'portscan': 'nmap', 'sqlinject': 'sqlInject', 'wifi-crack': 'wifiCrack',
+            'vpn-connect': 'vpnConnect', 'webaudit': 'webAudit',
         };
 
-        if (commandMap[command]) {
-            this[commandMap[command]](arguments[1]); // Pass args if any (though logic above already passed args)
+        const resolved = aliases[command] || command;
+
+        // Dispatch
+        if (['scan', 'connect', 'lookup', 'whois', 'attack', 'disconnect'].includes(resolved)) {
+            this.netCmds[resolved](args);
+        } else if (['help', 'status', 'tools', 'clear', 'back', 'abandon', 'stats', 'setApproach', 'crash'].includes(resolved)) {
+            this.sysCmds[resolved === 'setApproach' ? 'setApproach' : resolved](args);
+        } else if (this[resolved]) {
+            this[resolved](args);
+        } else if (command === 'stats') {
+            this.sysCmds.stats(args);
+        } else if (command === 'approach') {
+            this.sysCmds.setApproach(args);
         } else {
             this.ui.addLine(`Command not found: ${command}`, '#ff4444');
-            this.ui.addLine('Type "help" for available commands.', '#888888');
         }
     }
 
-    // ═══════════════════════════════════════════════════
-    //  HACKING COMMANDS
-    // ═══════════════════════════════════════════════════
+    // ─── HACKING COMMANDS ────────────────────────────────────
 
     nmap(args) {
         if (!this._checkTool('nmap')) return;
         if (!args) { this.ui.addLine('[USAGE] nmap <target-ip>', '#ff8800'); return; }
+        if (this.networkSim?.activeNetwork) return this.netCmds.nmapDetective(args);
 
-        const ip = args.trim();
-        const duration = 2000 * (1 - this.upgradeSystem.getSpeedBonus());
-        this.ui.addLine(`[*] Starting Nmap scan on ${ip}...`, '#ffff00');
-
-        this.ui.showProcessing(duration, () => {
-            const ports = this._randomPorts();
-            this.ui.addLine(`[+] Host is up (${(Math.random() * 0.01 + 0.001).toFixed(3)}s latency)`, '#00ff00');
-            this.ui.addLine(`[+] PORT     STATE  SERVICE`, '#00ff00');
-            ports.forEach(p => {
-                this.ui.addLine(`[+] ${p.port}/tcp  open   ${p.service}`, '#00ff00');
-            });
-            this.ui.addLine(`[*] Scan complete. ${ports.length} open ports found.`, '#00ff00');
-            this.reputation.addHeat(1);
-            this._validateQuest('nmap', ip);
+        this._executeTool({
+            label: `Starting Nmap scan on ${args}`,
+            duration: 2000,
+            onComplete: () => {
+                const ports = [{ port: '80', service: 'http' }, { port: '443', service: 'https' }];
+                this.ui.addLine(`[+] Host is up. PORT STATE SERVICE`, '#00ff00');
+                ports.forEach(p => this.ui.addLine(`[+] ${p.port}/tcp open ${p.service}`, '#00ff00'));
+                this._validateQuest('nmap', args);
+            },
+            heat: 1
         });
     }
 
-    bruteforce(args) {
-        if (!this._checkTool('bruteforce')) return;
-        if (!args) { this.ui.addLine('[USAGE] bruteforce <target-ip>', '#ff8800'); return; }
-
-        const ip = args.trim();
-        const duration = 4000 * (1 - this.upgradeSystem.getSpeedBonus());
-        this.ui.addLine(`[*] Hydra – brute-forcing ${ip}...`, '#ffff00');
-
-        this.ui.showProcessing(duration, () => {
-            this.ui.addLine(`[+] VALID CREDENTIALS FOUND!`, '#00ff00');
-            this.ui.addLine(`[+] Access granted to ${ip}`, '#00ff00');
-            this.reputation.addHeat(3);
-            this.economy.addCredits(15);
-            this._validateQuest('bruteforce', ip);
-        });
-    }
-
+    bruteforce(args) { this._runHackingTask('bruteforce', args, 4000, 15, 3); }
     crack(args) {
-        if (!this._checkTool('crack')) return;
-        if (!args) { this.ui.addLine('[USAGE] crack <hash>', '#ff8800'); return; }
-
-        const hash = args.trim();
-        const duration = 5000 * (1 - this.upgradeSystem.getSpeedBonus());
-        this.ui.addLine(`[*] John the Ripper – cracking hash ${hash}...`, '#ffff00');
-
-        this.ui.showProcessing(duration, () => {
-            this.ui.addLine(`[+] Hash cracked: ${hash}:password123`, '#00ff00');
-            this.reputation.addHeat(2);
-            this.economy.addCredits(10);
-            this._validateQuest('crack', hash);
+        const hash = args?.trim();
+        if (!hash) { this.ui.addLine('[USAGE] crack <hash>', '#ff8800'); return; }
+        const crackMult = 1 / this.upgradeSystem.getCrackSpeedMultiplier();
+        this._executeTool({
+            label: `John the Ripper – cracking hash ${hash}`,
+            duration: 5000,
+            multiplier: crackMult,
+            onComplete: () => {
+                this.ui.addLine(`[+] Hash cracked: ${hash}:password123`, '#00ff00');
+                this.economy.addCredits(10);
+                this._validateQuest('crack', hash);
+            },
+            heat: 2
         });
     }
-
-    sniff() {
-        if (!this._checkTool('sniff')) return;
-        const duration = 3000 * (1 - this.upgradeSystem.getSpeedBonus());
-        this.ui.addLine(`[*] Wireshark – capturing packets...`, '#ffff00');
-
-        this.ui.showProcessing(duration, () => {
-            this.ui.addLine(`[+] Captured 500 packets`, '#00ff00');
-            this.reputation.addHeat(2);
-            this.economy.addCredits(12);
-            this._validateQuest('sniff', '');
-        });
-    }
-
-    exploit(args) {
-        if (!this._checkTool('exploit')) return;
-        if (!args) { this.ui.addLine('[USAGE] exploit <target-ip>', '#ff8800'); return; }
-
-        const ip = args.trim();
-        const duration = 5000 * (1 - this.upgradeSystem.getSpeedBonus());
-        this.ui.addLine(`[*] Metasploit – targeting ${ip}...`, '#ffff00');
-
-        this.ui.showProcessing(duration, () => {
-            this.ui.addLine(`[+] Exploit delivered successfully!`, '#00ff00');
-            this.reputation.addHeat(5);
-            this.economy.addCredits(25);
-            this._validateQuest('exploit', ip);
-        });
-    }
-
-    wifiCrack(args) {
-        if (!this._checkTool('wifi-crack')) return;
-        if (!args) { this.ui.addLine('[USAGE] wifi-crack <ssid>', '#ff8800'); return; }
-
-        const ssid = args.trim();
-        const duration = 4500 * (1 - this.upgradeSystem.getSpeedBonus());
-        this.ui.addLine(`[*] Aircrack-ng – cracking "${ssid}"...`, '#ffff00');
-
-        this.ui.showProcessing(duration, () => {
-            this.ui.addLine(`[+] Handshake captured! KEY FOUND: password123`, '#00ff00');
-            this.reputation.addHeat(3);
-            this.economy.addCredits(18);
-            this._validateQuest('wifi-crack', ssid);
-        });
-    }
-
-    sqlInject(args) {
-        if (!this._checkTool('sqlinject')) return;
-        if (!args) { this.ui.addLine('[USAGE] sqlinject <target-ip>', '#ff8800'); return; }
-
-        const ip = args.trim();
-        const duration = 4000 * (1 - this.upgradeSystem.getSpeedBonus());
-        this.ui.addLine(`[*] SQLMap – testing ${ip}...`, '#ffff00');
-
-        this.ui.showProcessing(duration, () => {
-            this.ui.addLine(`[+] SQL Injection successful! Tables dumped.`, '#00ff00');
-            this.reputation.addHeat(4);
-            this.economy.addCredits(20);
-            this._validateQuest('sqlinject', ip);
-        });
-    }
-
-    webAudit(args) {
-        if (!this._checkTool('webaudit')) return;
-        if (!args) { this.ui.addLine('[USAGE] webaudit <target-ip>', '#ff8800'); return; }
-
-        const ip = args.trim();
-        const duration = 3500 * (1 - this.upgradeSystem.getSpeedBonus());
-        this.ui.addLine(`[*] Burp Suite – scanning ${ip}...`, '#ffff00');
-
-        this.ui.showProcessing(duration, () => {
-            this.ui.addLine(`[+] Vulnerabilities found: XSS, CSRF`, '#00ff00');
-            this.reputation.addHeat(3);
-            this.economy.addCredits(15);
-            this._validateQuest('webaudit', ip);
-        });
-    }
+    sniff() { this._runHackingTask('sniff', '', 3000, 12, 2, 'Wireshark – capturing packets'); }
+    exploit(args) { this._runHackingTask('exploit', args, 5000, 25, 5, 'Metasploit – targeting'); }
+    wifiCrack(args) { this._runHackingTask('wifi-crack', args, 4500, 18, 3, 'Aircrack-ng – cracking'); }
+    sqlInject(args) { this._runHackingTask('sqlinject', args, 4000, 20, 4, 'SQLMap – testing'); }
+    webAudit(args) { this._runHackingTask('webaudit', args, 3500, 15, 3, 'Burp Suite – scanning'); }
 
     download(args) {
         if (!args) { this.ui.addLine('[USAGE] download <file>', '#ff8800'); return; }
-        const file = args.trim();
-        const duration = 2500 * (1 - this.upgradeSystem.getSpeedBonus());
-        this.ui.addLine(`[*] Downloading ${file}...`, '#ffff00');
-
-        this.ui.showProcessing(duration, () => {
-            this.ui.addLine(`[+] Download complete. Saved to /loot/`, '#00ff00');
-            this.reputation.addHeat(1);
-            this._validateQuest('download', file);
+        this._executeTool({
+            label: `Downloading ${args}`,
+            duration: 2500,
+            multiplier: this.upgradeSystem.getFileOpsMultiplier(),
+            onComplete: () => {
+                this.ui.addLine(`[+] Download complete. Saved to /loot/`, '#00ff00');
+                this._validateQuest('download', args);
+            },
+            heat: 1
         });
     }
 
     upload(args) {
         if (!args) { this.ui.addLine('[USAGE] upload <file>', '#ff8800'); return; }
-        const file = args.trim();
-        const duration = 2000 * (1 - this.upgradeSystem.getSpeedBonus());
-        this.ui.addLine(`[*] Uploading ${file}...`, '#ffff00');
-
-        this.ui.showProcessing(duration, () => {
-            this.ui.addLine(`[+] Upload complete.`, '#00ff00');
-            this.reputation.addHeat(1);
-            this._validateQuest('upload', file);
+        this._executeTool({
+            label: `Uploading ${args}`,
+            duration: 2000,
+            multiplier: this.upgradeSystem.getFileOpsMultiplier(),
+            onComplete: () => {
+                this.ui.addLine(`[+] Upload complete.`, '#00ff00');
+                this._validateQuest('upload', args);
+            },
+            heat: 1
         });
     }
 
     implant(args) {
-        if (!this._checkTool('implant')) return;
-        if (!args) { this.ui.addLine('[USAGE] implant <target-ip>', '#ff8800'); return; }
-        const ip = args.trim();
-        const duration = 4000;
-        this.ui.addLine(`[*] Deploying rootkit on ${ip}...`, '#ffff00');
-
-        this.ui.showProcessing(duration, () => {
-            this.ui.addLine(`[+] Rootkit installed!`, '#00ff00');
-            this.economy.addImplant();
-            this.reputation.addHeat(6);
-            this._validateQuest('implant', ip);
-        });
+        let t = args || (this.networkSim?.connectedHost?.ip);
+        if (!t) { this.ui.addLine('[USAGE] implant <target>', '#ff8800'); return; }
+        this._runHackingTask('implant', t, 4000, 0, 6, 'Deploying rootkit on', () => this.economy.addImplant());
     }
 
     encrypt() {
-        if (!this._checkTool('encrypt')) return;
-        const duration = 2000;
-        this.ui.addLine(`[*] Encrypting data...`, '#ffff00');
-        this.ui.showProcessing(duration, () => {
-            this.ui.addLine(`[+] Data encrypted.`, '#00ff00');
-            this._validateQuest('encrypt', '');
+        this._executeTool({
+            label: 'Encrypting data',
+            duration: 2000,
+            onComplete: () => this._validateQuest('encrypt', ''),
+            heat: 0
         });
     }
 
     anonymize() {
-        if (!this._checkTool('anonymize')) return;
-        const duration = 1500;
-        this.ui.addLine(`[*] Connecting to Tor...`, '#ffff00');
-        this.ui.showProcessing(duration, () => {
-            this.ui.addLine(`[+] Circuit established. Heat reduced.`, '#00ffff');
-            this.reputation.coolHeat(15);
-            this._validateQuest('anonymize', '');
+        this._executeTool({
+            label: 'Connecting to Tor', duration: 1500, heat: 0,
+            onComplete: () => {
+                this.ui.addLine(`[+] Circuit established. Heat reduced.`, '#00ffff');
+                this.reputation.coolHeat(Math.floor(15 / this.upgradeSystem.getHeatMultiplier()));
+                this._validateQuest('anonymize', '');
+            }
         });
     }
 
     vpnConnect() {
-        if (!this._checkTool('vpn-connect')) return;
-        const duration = 1000;
-        this.ui.addLine(`[*] Connecting to VPN...`, '#ffff00');
-        this.ui.showProcessing(duration, () => {
-            this.ui.addLine(`[+] VPN Connected. Heat reduced.`, '#00ffff');
-            this.reputation.coolHeat(10);
-            this._validateQuest('vpn-connect', '');
+        this._executeTool({
+            label: 'Connecting to VPN', duration: 1000, heat: 0,
+            onComplete: () => {
+                this.ui.addLine(`[+] VPN Connected. Heat reduced.`, '#00ffff');
+                this.reputation.coolHeat(Math.floor(10 / this.upgradeSystem.getHeatMultiplier()));
+                this._validateQuest('vpn-connect', '');
+            }
         });
     }
 
@@ -283,68 +184,96 @@ export default class TerminalCommands {
         this.scene._autoSave();
     }
 
-    // ═══════════════════════════════════════════════════
-    //  SYSTEM COMMANDS
-    // ═══════════════════════════════════════════════════
+    // ─── HELPERS ─────────────────────────────────────────────
 
-    help() {
-        this.ui.addLine('┌── AVAILABLE COMMANDS ──┐', '#00aa00');
-        this.ui.addLine('│ nmap, bruteforce, crack, sniff, exploit │', '#00aa00');
-        this.ui.addLine('│ wifi-crack, sqlinject, webaudit         │', '#00aa00');
-        this.ui.addLine('│ download, upload, implant, encrypt      │', '#00aa00');
-        this.ui.addLine('│ status, tools, clear, back, exit        │', '#00aa00');
-        this.ui.addLine('└────────────────────────┘', '#00aa00');
+    _runHackingTask(tool, target, baseDur, credits, baseHeat, label = null, extraCb = null) {
+        if (!this._checkTool(tool)) return;
+        const t = target || (this.networkSim?.connectedHost?.ip);
+        if (!t && tool !== 'sniff') { this.ui.addLine(`[USAGE] ${tool} <target>`, '#ff8800'); return; }
+
+        this._executeTool({
+            label: `${label || tool + 'ing'} ${t}`,
+            duration: baseDur,
+            onComplete: () => {
+                if (this._checkFail()) return;
+                this.ui.addLine(`[+] ${tool.toUpperCase()} successful!`, '#00ff00');
+                if (credits) this.economy.addCredits(credits);
+                if (extraCb) extraCb();
+                this._validateQuest(tool, t);
+            },
+            heat: baseHeat
+        });
     }
 
-    status() {
-        if (!this.questTracker.hasActiveQuest()) {
-            this.ui.addLine('[i] No active quest.', '#888888');
-            return;
-        }
-        const lines = this.questTracker.getStatusText().split('\n');
-        lines.forEach(line => this.ui.addLine(line, '#00ff00'));
+    _executeTool({ label, duration, multiplier = 1, onComplete, heat = 0 }) {
+        const actual = this._calcDuration(duration) * multiplier;
+        this._showSpeedFeedback(actual, duration);
+        this.ui.addLine(`[*] ${label}...`, '#ffff00');
+        this.ui.showProcessing(actual, () => {
+            onComplete();
+            if (heat > 0) this._addHeat(heat);
+        });
     }
 
-    tools() {
-        const installed = this.toolSystem.getInstalledTools();
-        this.ui.addLine('INSTALLED TOOLS:', '#00aa00');
-        installed.forEach(t => this.ui.addLine(`- ${t.name} (${t.command})`, '#00ff00'));
-    }
-
-    clear() {
-        this.ui.clear();
-    }
-
-    back() {
-        this.scene._goBack();
-    }
-
-    abandon() {
-        if (!this.questTracker.hasActiveQuest()) return;
-        this.questTracker.abandonQuest();
-        this.ui.addLine('[!] Quest abandoned.', '#ff4444');
-        this.reputation.addHeat(5);
-        this.scene._autoSave();
-    }
-
-    // ═══════════════════════════════════════════════════
-    //  HELPERS
-    // ═══════════════════════════════════════════════════
-
-    _checkTool(command) {
-        if (!this.toolSystem.hasToolForCommand(command)) {
-            this.ui.addLine(`[ERROR] Tool not installed for '${command}'.`, '#ff4444');
+    _checkTool(cmd) {
+        if (!this.toolSystem.hasToolForCommand(cmd)) {
+            this.ui.addLine(`[ERROR] Tool not installed for '${cmd}'.`, '#ff4444');
             return false;
         }
         return true;
     }
 
-    _validateQuest(command, args) {
-        const result = this.scene._validateQuestStep(command, args); // Delegate back for simplicity or move logic here
-        this.scene._handleQuestResult(result);
+    _validateQuest(cmd, args) {
+        const res = this.scene._validateQuestStep(cmd, args);
+        this.scene._handleQuestResult(res);
     }
 
-    _randomPorts() {
-        return [{ port: '80', service: 'http' }, { port: '443', service: 'https' }];
+    _calcDuration(base) {
+        let mult = this.upgradeSystem.getExecutionTimeMultiplier();
+        if (this.questTracker.hasActiveQuest()) {
+            const thresh = this.upgradeSystem.checkDifficultyThreshold(this.questTracker.activeQuest?.difficulty || 1);
+            const penalty = thresh.penalties.find(p => p.type === 'cpu');
+            if (penalty) mult *= penalty.multiplier;
+        }
+        return Math.max(500, Math.floor(base * mult));
+    }
+
+    _showSpeedFeedback(actual, base) {
+        const red = Math.round((1 - actual / base) * 100);
+        if (red > 5) this.ui.addLine(`  ⚡ CPU boost: ${red}% faster`, '#00ccff');
+        else if (actual > base) this.ui.addLine(`  ⚠ Hardware deficit: +${Math.round((actual / base - 1) * 100)}% slower`, '#ff8800');
+    }
+
+    _addHeat(base) {
+        let mult = this.upgradeSystem.getHeatMultiplier();
+        const perf = this.scene.registry?.get('systems')?.performanceTracker;
+        if (perf) mult *= perf.getApproachMultipliers().heatMult;
+        const actual = Math.max(1, Math.ceil(base * mult));
+        this.reputation.addHeat(actual);
+        if (mult < 0.5) this.ui.addLine(`  🛡 Heat reduced: ${base} → ${actual} (${Math.round((1 - mult) * 100)}% blocked)`, '#00cccc');
+    }
+
+    _checkFail() {
+        const q = this.questTracker.activeQuest;
+        if (!q) return false;
+        const diff = q.difficulty || 1;
+        const ramRed = this.upgradeSystem.getFailChanceReduction();
+        let extra = 0;
+        const thresh = this.upgradeSystem.checkDifficultyThreshold(diff);
+        const penalty = thresh.penalties.find(p => p.type === 'ram');
+        if (penalty) extra = penalty.extraFailChance;
+        const perf = this.scene.registry?.get('systems')?.performanceTracker;
+        const appMult = perf ? perf.getApproachMultipliers().failMult : 1.0;
+        const total = Math.max(0, (0.05 * diff * (1 - ramRed) + extra) * appMult);
+        if (Math.random() < total) {
+            this.ui.addLine('[!] OPERATION FAILED – insufficient memory buffer', '#ff4444');
+            this.ui.addLine(`  RAM → ${Math.round(total * 100)}% fail chance`, '#ff8800');
+            this._addHeat(2);
+            if (perf) perf.recordFail();
+            return true;
+        }
+        if (perf) perf.recordStep();
+        return false;
     }
 }
+

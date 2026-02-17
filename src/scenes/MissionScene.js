@@ -77,6 +77,7 @@ export default class MissionScene extends Phaser.Scene {
         const callbacks = {
             onAccept: () => {
                 this.questTracker.acceptQuest(quest.id);
+                this.registry.events.emit('save-game');
                 this._showActiveQuest();
             },
             onBackToList: () => {
@@ -106,6 +107,7 @@ export default class MissionScene extends Phaser.Scene {
             onAbandon: () => {
                 this.questTracker.abandonQuest();
                 this.reputation.addHeat(5);
+                this.registry.events.emit('save-game');
                 this._showQuestList();
             },
             onBack: () => this._goBack()
@@ -119,5 +121,12 @@ export default class MissionScene extends Phaser.Scene {
         this.time.delayedCall(200, () => {
             this.scene.start('DesktopScene');
         });
+    }
+
+    shutdown() {
+        // Clean up UI elements to prevent leaks on scene restart
+        if (this.ui) {
+            this.ui.destroy();
+        }
     }
 }

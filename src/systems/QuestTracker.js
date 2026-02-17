@@ -2,15 +2,18 @@
  * QuestTracker – tracks active quest state and validates terminal steps
  */
 import { QUEST_DEFINITIONS } from '../data/quests/index.js';
+import QuestStatusHelper from './QuestStatusHelper.js';
 
 export default class QuestTracker {
     constructor(emitter) {
         this.emitter = emitter;
-        this.activeQuest = null;        // Currently accepted quest
-        this.completedStepIndex = -1;   // Index of last completed step (-1 = none)
-        this.targets = {};              // Generated target data (IP, hash, etc.)
-        this.completedQuests = [];      // IDs of all completed quests
-        this.failedAttempts = {};       // quest id -> fail count
+        this.activeQuest = null;
+        this.completedStepIndex = -1;
+        this.targets = {};
+        this.completedQuests = [];
+        this.failedAttempts = {};
+        this.networkSim = null;          // Set externally from main.js systems
+        this.totalQuestsCompleted = 0;   // For tutorial hint system
     }
 
     getQuestDefinitions() {
@@ -74,16 +77,52 @@ export default class QuestTracker {
 
         // Deep copy quest and substitute target placeholders into step args
         this.activeQuest = JSON.parse(JSON.stringify(questDef));
-        // Remove the function (it doesn't serialize)
         delete this.activeQuest.generateTargets;
 
         // Resolve target placeholders in step args
         for (const step of this.activeQuest.steps) {
-            let args = step.argsTemplate;
-            for (const [key, value] of Object.entries(this.targets)) {
-                args = args.replace(`{${key}}`, value);
+            if (step.argsTemplate) {
+                let args = step.argsTemplate;
+                for (const [key, value] of Object.entries(this.targets)) {
+                    args = args.replace(`{${key}}`, value);
+                }
+                step.resolvedArgs = args;
+            } else {
+                step.resolvedArgs = '';
             }
-            step.resolvedArgs = args;
+        }
+
+        // Initialize network simulation for detective quests
+        if (questDef.networkEnv && this.networkSim) {
+            const targetHint = questDef.targetHint || {};
+            // Resolve hint placeholders
+            const resolvedHint = {};
+            for (const [key, value] of Object.entries(targetHint)) {
+                let v = String(value);
+                for (const [tk, tv] of Object.entries(this.targets)) {
+                    v = v.replace(`{${tk}}`, tv);
+                }
+                resolvedHint[key] = v;
+            }
+            this.networkSim.generateNetwork(questDef.networkEnv, resolvedHint);
+
+            // Store the target IP and subnet for the quest
+            if (this.networkSim.activeNetwork) {
+                this.targets.subnetCIDR = this.networkSim.activeNetwork.subnetCIDR;
+                this.targets.targetIP = this.networkSim.activeNetwork.targetHost.ip;
+                this.targets.targetHostname = this.networkSim.activeNetwork.targetHost.hostname;
+
+                // Re-resolve step args with new target data
+                for (const step of this.activeQuest.steps) {
+                    if (step.argsTemplate) {
+                        let args = step.argsTemplate;
+                        for (const [key, value] of Object.entries(this.targets)) {
+                            args = args.replace(`{${key}}`, value);
+                        }
+                        step.resolvedArgs = args;
+                    }
+                }
+            }
         }
 
         this.completedStepIndex = -1;
@@ -111,25 +150,80 @@ export default class QuestTracker {
 
         // Check if the command matches the current step
         if (command !== currentStep.command) {
+            // For detective quests, show hint based on tutorial level
+            const hint = this._getHint(currentStep);
             return {
                 valid: false,
                 stepCompleted: false,
                 questCompleted: false,
-                message: `Wrong command. Current objective: ${currentStep.description}\n  Expected: ${currentStep.command} ${currentStep.resolvedArgs || ''}`
+                message: `Wrong command. Current objective: ${currentStep.description}${hint}`
             };
         }
 
-        // Check if args match (if required) - normalize whitespace for robustness
+        // Flexible validation based on step validation type
+        const validationType = currentStep.validation || 'any';
         const expectedArgs = currentStep.resolvedArgs ? currentStep.resolvedArgs.replace(/\s+/g, ' ').trim() : '';
         const providedArgs = args ? args.replace(/\s+/g, ' ').trim() : '';
 
-        if (expectedArgs && providedArgs !== expectedArgs) {
-            return {
-                valid: false,
-                stepCompleted: false,
-                questCompleted: false,
-                message: `Wrong target. Expected: ${currentStep.command} ${expectedArgs} (You typed: ${providedArgs})`
-            };
+        let argsValid = false;
+
+        switch (validationType) {
+            case 'none':
+                // Command alone is enough (e.g., sniff, encrypt)
+                argsValid = true;
+                break;
+            case 'any':
+                // Any non-empty args accepted (player discovers what to type)
+                argsValid = providedArgs.length > 0;
+                if (!argsValid) {
+                    return {
+                        valid: false, stepCompleted: false, questCompleted: false,
+                        message: `${currentStep.command} requires a target argument.`
+                    };
+                }
+                break;
+            case 'contains':
+                // Args must contain a substring (partial match)
+                argsValid = expectedArgs ? providedArgs.includes(expectedArgs) : true;
+                break;
+            case 'target-ip':
+                // Must match the target IP from network simulation
+                if (this.networkSim && this.networkSim.activeNetwork) {
+                    argsValid = providedArgs === this.networkSim.activeNetwork.targetHost.ip;
+                    if (!argsValid) {
+                        return {
+                            valid: false, stepCompleted: false, questCompleted: false,
+                            message: `That's not the right target. Investigate the network to find the correct host.`
+                        };
+                    }
+                } else {
+                    argsValid = !expectedArgs || providedArgs === expectedArgs;
+                }
+                break;
+            case 'subnet':
+                // Must match the target subnet
+                if (this.networkSim && this.networkSim.activeNetwork) {
+                    argsValid = providedArgs === this.networkSim.activeNetwork.subnetCIDR;
+                } else {
+                    argsValid = !expectedArgs || providedArgs === expectedArgs;
+                }
+                if (!argsValid) {
+                    return {
+                        valid: false, stepCompleted: false, questCompleted: false,
+                        message: `Wrong subnet. Check the quest briefing for network clues.`
+                    };
+                }
+                break;
+            case 'exact':
+            default:
+                argsValid = !expectedArgs || providedArgs === expectedArgs;
+                if (!argsValid) {
+                    return {
+                        valid: false, stepCompleted: false, questCompleted: false,
+                        message: `Wrong target. Expected: ${currentStep.command} ${expectedArgs} (You typed: ${providedArgs})`
+                    };
+                }
+                break;
         }
 
         // Step is valid – complete it
@@ -147,12 +241,30 @@ export default class QuestTracker {
         }
 
         const nextStep = this.getCurrentStep();
+        const nextHint = this._getHint(nextStep);
         return {
             valid: true,
             stepCompleted: true,
             questCompleted: false,
-            message: `Step completed: ${currentStep.description}\n  Next: ${nextStep.description} → ${nextStep.command} ${nextStep.resolvedArgs || ''}`
+            message: `Step completed: ${currentStep.description}\n  Next: ${nextStep.description}${nextHint}`
         };
+    }
+
+    /**
+     * Generate hint text based on tutorial progress.
+     * First 3 quests: full command hints. Quests 4-6: partial hints. 7+: no hints.
+     */
+    _getHint(step) {
+        if (!step) return '';
+        if (this.totalQuestsCompleted < 3) {
+            // Full hint
+            return `\n  💡 Tip: try '${step.command} ${step.resolvedArgs || ''}'`;
+        } else if (this.totalQuestsCompleted < 6) {
+            // Partial hint (just the command)
+            return `\n  💡 Hint: use the '${step.command}' command`;
+        }
+        // No hint for experienced players
+        return '';
     }
 
     /**
@@ -166,6 +278,8 @@ export default class QuestTracker {
             this.completedQuests.push(quest.id);
         }
 
+        this.totalQuestsCompleted++;
+
         const result = {
             questId: quest.id,
             questName: quest.name,
@@ -175,6 +289,11 @@ export default class QuestTracker {
             heatGain: Math.floor(quest.detectionRisk * 0.6),
             category: quest.category
         };
+
+        // Clean up network simulation
+        if (this.networkSim) {
+            this.networkSim.reset();
+        }
 
         this.activeQuest = null;
         this.completedStepIndex = -1;
@@ -194,6 +313,11 @@ export default class QuestTracker {
         if (!this.failedAttempts[questId]) this.failedAttempts[questId] = 0;
         this.failedAttempts[questId]++;
 
+        // Clean up network simulation
+        if (this.networkSim) {
+            this.networkSim.reset();
+        }
+
         this.emitter.emit('quest-abandoned', { questId });
 
         this.activeQuest = null;
@@ -206,34 +330,14 @@ export default class QuestTracker {
      * Get a formatted status string for the terminal.
      */
     getStatusText() {
-        if (!this.activeQuest) return 'No active quest. Visit DarkNet Contracts to accept one.';
+        return QuestStatusHelper.getStatusText(this);
+    }
 
-        const q = this.activeQuest;
-        const done = this.completedStepIndex + 1;
-        const total = q.steps.length;
-        const currentStep = this.getCurrentStep();
-
-        let text = `═══ ACTIVE QUEST ═══\n`;
-        text += `  ${q.name} [${q.category.toUpperCase()}]\n`;
-        text += `  Progress: ${done}/${total} steps\n`;
-
-        // Show all steps with status
-        for (let i = 0; i < q.steps.length; i++) {
-            const step = q.steps[i];
-            const icon = i <= this.completedStepIndex ? '✓' : (i === done ? '→' : '○');
-            const color = i <= this.completedStepIndex ? 'done' : (i === done ? 'current' : 'pending');
-            text += `  ${icon} ${step.description}`;
-            if (i === done && step.resolvedArgs) {
-                text += ` (${step.command} ${step.resolvedArgs})`;
-            }
-            text += '\n';
-        }
-
-        if (currentStep) {
-            text += `\n  NEXT: ${currentStep.command} ${currentStep.resolvedArgs || ''}`;
-        }
-
-        return text;
+    /**
+     * Detailed quest info for 'stats quest' command.
+     */
+    getDetailedStatusText() {
+        return QuestStatusHelper.getDetailedStatusText(this);
     }
 
     serialize() {
@@ -242,7 +346,8 @@ export default class QuestTracker {
             completedStepIndex: this.completedStepIndex,
             targets: this.targets,
             completedQuests: this.completedQuests,
-            failedAttempts: this.failedAttempts
+            failedAttempts: this.failedAttempts,
+            totalQuestsCompleted: this.totalQuestsCompleted
         };
     }
 
@@ -253,6 +358,7 @@ export default class QuestTracker {
             this.targets = data.targets || {};
             this.completedQuests = data.completedQuests || [];
             this.failedAttempts = data.failedAttempts || {};
+            this.totalQuestsCompleted = data.totalQuestsCompleted || 0;
         }
     }
 }

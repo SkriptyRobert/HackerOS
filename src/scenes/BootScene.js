@@ -7,8 +7,50 @@ export default class BootScene extends Phaser.Scene {
         super({ key: 'BootScene' });
     }
 
+    preload() {
+        // Load assets
+        this.load.image('bg_desktop', 'assets/bg_desktop.png');
+        this.load.image('bg_terminal', 'assets/bg_terminal.png');
+        this.load.image('bg_mission', 'assets/bg_mission.png');
+        this.load.image('icon_terminal', 'assets/icon_terminal.png');
+        this.load.image('icon_upgrade', 'assets/icon_upgrade.png');
+        this.load.image('icon_mission', 'assets/icon_contracts.png');
+        this.load.image('icon_messenger', 'assets/icon_messenger.png');
+
+        // Handle missing assets gracefully
+        this.load.on('loaderror', (fileObj) => {
+            console.log(`[BootScene] creating placeholder for ${fileObj.key}`);
+            this.textures.createCanvas(fileObj.key, 800, 600);
+        });
+    }
+
     create() {
         this.cameras.main.setBackgroundColor('#000000');
+
+        // Generate placeholder textures for any that failed to load or weren't found
+        const textures = ['bg_desktop', 'bg_terminal', 'bg_mission'];
+        textures.forEach(key => {
+            if (!this.textures.exists(key)) {
+                const g = this.add.graphics();
+                g.fillStyle(0x001100, 1);
+                g.fillRect(0, 0, 800, 600);
+                g.generateTexture(key, 800, 600);
+                g.destroy();
+            }
+        });
+
+        // Icon placeholders
+        const icons = ['icon_terminal', 'icon_upgrade', 'icon_mission', 'icon_messenger'];
+        icons.forEach(key => {
+            if (!this.textures.exists(key)) {
+                const g = this.add.graphics();
+                g.fillStyle(0x00ff00, 0.2);
+                g.lineStyle(2, 0x00ff00, 1);
+                g.strokeRect(0, 0, 64, 64);
+                g.generateTexture(key, 64, 64);
+                g.destroy();
+            }
+        });
 
         const bootLines = [
             '[BIOS] Initializing kernel.............. OK',
@@ -21,9 +63,12 @@ export default class BootScene extends Phaser.Scene {
             '[BIOS] Initializing ToolSystem.......... 12 tools',
             '[BIOS] Loading DefenseGrid.............. ARMED',
             '[BIOS] Starting QuestTracker............ READY',
+            '[BIOS] Initializing NetworkSimulator.... ONLINE',
+            '[BIOS] Loading NPCSystem................ 5 contacts',
+            '[BIOS] Starting SoundManager............ ACTIVE',
             '[BIOS] Establishing secure tunnel....... OK',
             '[BIOS] Verifying kernel integrity....... PASSED',
-            '[BIOS] Starting HackerOS v2.0........... OK',
+            '[BIOS] Starting HackerOS v3.0........... OK',
             '',
             '  ██╗  ██╗ █████╗  ██████╗██╗  ██╗███████╗██████╗  ██████╗ ███████╗',
             '  ██║  ██║██╔══██╗██╔════╝██║ ██╔╝██╔════╝██╔══██╗██╔═══██╗██╔════╝',

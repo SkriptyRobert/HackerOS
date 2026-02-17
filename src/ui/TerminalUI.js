@@ -112,21 +112,29 @@ export default class TerminalUI {
     }
 
     renderOutput() {
-        // Clear old text objects
-        if (this.outputTextObjects) {
-            this.outputTextObjects.forEach(t => t.destroy());
-        }
-        this.outputTextObjects = [];
-
-        // Render new lines
-        this.outputLines.forEach((line, i) => {
-            const t = this.scene.add.text(20, this.lineStartY + i * 20, line.text, {
+        // Ensure we have enough text objects
+        while (this.outputTextObjects.length < this.outputLines.length) {
+            const t = this.scene.add.text(20, 0, '', {
                 fontFamily: '"Courier New", Courier, monospace',
                 fontSize: '13px',
-                color: line.color,
+                color: '#00ff00',
                 wordWrap: { width: 750 }
             });
             this.outputTextObjects.push(t);
+        }
+
+        // Hide unused objects
+        for (let i = this.outputLines.length; i < this.outputTextObjects.length; i++) {
+            this.outputTextObjects[i].setVisible(false);
+        }
+
+        // Update active objects
+        this.outputLines.forEach((line, i) => {
+            const t = this.outputTextObjects[i];
+            t.setY(this.lineStartY + i * 20);
+            t.setText(line.text);
+            t.setColor(line.color);
+            t.setVisible(true);
         });
     }
 

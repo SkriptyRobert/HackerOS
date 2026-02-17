@@ -111,37 +111,15 @@ export default class UpgradeScene extends Phaser.Scene {
     }
 
     _playUpgradeSound() {
-        try {
-            const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-            const osc = audioCtx.createOscillator();
-            const gain = audioCtx.createGain();
-            osc.type = 'square';
-            osc.frequency.value = 440;
-            osc.frequency.exponentialRampToValueAtTime(880, audioCtx.currentTime + 0.15);
-            gain.gain.value = 0.08;
-            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.2);
-            osc.connect(gain);
-            gain.connect(audioCtx.destination);
-            osc.start();
-            osc.stop(audioCtx.currentTime + 0.2);
-        } catch (e) { }
+        if (this.toolSystem && this.systems.soundManager) {
+            this.systems.soundManager.playSFX('success');
+        }
     }
 
     _playSellSound() {
-        try {
-            const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-            const osc = audioCtx.createOscillator();
-            const gain = audioCtx.createGain();
-            osc.type = 'sine';
-            osc.frequency.value = 880;
-            osc.frequency.exponentialRampToValueAtTime(440, audioCtx.currentTime + 0.1);
-            gain.gain.value = 0.1;
-            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.1);
-            osc.connect(gain);
-            gain.connect(audioCtx.destination);
-            osc.start();
-            osc.stop(audioCtx.currentTime + 0.1);
-        } catch (e) { }
+        if (this.toolSystem && this.systems.soundManager) {
+            this.systems.soundManager.playSFX('connect');
+        }
     }
 
     _goBack() {
@@ -153,5 +131,17 @@ export default class UpgradeScene extends Phaser.Scene {
 
     _autoSave() {
         this.registry.events.emit('save-game');
+    }
+
+    shutdown() {
+        // Clean up UI elements to prevent leaks
+        if (this.ui) {
+            this.ui.destroy();
+        }
+        // Close cached AudioContext if any
+        if (this._audioCtx) {
+            this._audioCtx.close().catch(() => { });
+            this._audioCtx = null;
+        }
     }
 }

@@ -1,7 +1,6 @@
-import { randomIP, randomURL } from './QuestUtils.js';
-
 /**
  * Web Quest Definitions (Difficulty 2-4)
+ * Detective-style: scan → nmap → connect → webaudit/sqlinject → exfiltrate
  */
 export const WEB_QUESTS = [
     {
@@ -9,17 +8,21 @@ export const WEB_QUESTS = [
         name: 'Forum SQL Dump',
         category: 'web',
         difficulty: 2,
-        briefing: 'A hacker forum is selling user databases. Your client wants you to get it first. The site has a classic SQL injection hole.',
+        briefing: 'A hacker forum is selling user databases. Your client wants you to get it first. Intel says the site runs on a 10.0.x.x corporate network. Find the web server, audit it for SQL injection, and dump the database.',
         reward: 350,
         xpReward: 60,
         repReward: 10,
         detectionRisk: 15,
         requiredTools: ['nmap', 'sqlmap'],
-        generateTargets: () => ({ targetIP: randomIP(), targetURL: randomURL() }),
+        networkEnv: 'corporate',
+        targetHint: { hostname: 'forum-db', vulnPort: 3306, vulnService: 'mysql' },
+        generateTargets: () => ({}),
         steps: [
-            { command: 'nmap', argsTemplate: '{targetIP}', description: 'Scan web server ports' },
-            { command: 'sqlinject', argsTemplate: '{targetIP}', description: 'Exploit SQL injection vulnerability' },
-            { command: 'download', argsTemplate: '{targetIP}', description: 'Dump user database' }
+            { command: 'scan', description: 'Scan the forum\'s network for hosts', validation: 'subnet' },
+            { command: 'nmap', description: 'Port-scan the database server', validation: 'target-ip' },
+            { command: 'connect', description: 'Connect to the database host', validation: 'target-ip' },
+            { command: 'sqlinject', description: 'Exploit SQL injection vulnerability', validation: 'any' },
+            { command: 'download', argsTemplate: 'userdb.sql', description: 'Dump the user database', validation: 'any' }
         ]
     },
     {
@@ -27,17 +30,21 @@ export const WEB_QUESTS = [
         name: 'News Site Defacement',
         category: 'web',
         difficulty: 3,
-        briefing: 'A political activist group wants a message posted on a news site. Find the CMS vulnerability and gain access.',
+        briefing: 'A political activist group wants a message posted on a news site. The CMS is on a 172.16.x.x network. Find the web server, audit it for upload vulnerabilities, and gain admin access.',
         reward: 350,
         xpReward: 28,
         repReward: 7,
         detectionRisk: 22,
         requiredTools: ['nmap', 'burpsuite'],
-        generateTargets: () => ({ targetIP: randomIP() }),
+        networkEnv: 'corporate',
+        targetHint: { hostname: 'cms-prod', vulnPort: 80, vulnService: 'http' },
+        generateTargets: () => ({}),
         steps: [
-            { command: 'nmap', argsTemplate: '{targetIP}', description: 'Scan target web server' },
-            { command: 'webaudit', argsTemplate: '{targetIP}', description: 'Find CMS vulnerabilities' },
-            { command: 'exploit', argsTemplate: '{targetIP}', description: 'Exploit upload vulnerability' }
+            { command: 'scan', description: 'Discover hosts on the news network', validation: 'subnet' },
+            { command: 'nmap', description: 'Scan the CMS server ports', validation: 'target-ip' },
+            { command: 'connect', description: 'Connect to the CMS server', validation: 'target-ip' },
+            { command: 'webaudit', description: 'Audit web app for upload vulnerabilities', validation: 'any' },
+            { command: 'exploit', description: 'Exploit the CMS upload flaw', validation: 'any' }
         ]
     },
     {
@@ -45,18 +52,22 @@ export const WEB_QUESTS = [
         name: 'E-Commerce Card Skimmer',
         category: 'web',
         difficulty: 3,
-        briefing: 'Install a JavaScript skimmer on a small e-commerce checkout page. Client wants card numbers flowing.',
+        briefing: 'Install a JavaScript skimmer on a small e-commerce checkout page. Client wants card numbers flowing. The shop runs on a 10.10.x.x infrastructure. Find the web server, chain SQLi into admin access, then implant the skimmer.',
         reward: 500,
         xpReward: 35,
         repReward: 8,
         detectionRisk: 28,
         requiredTools: ['nmap', 'sqlmap', 'burpsuite'],
-        generateTargets: () => ({ targetIP: randomIP() }),
+        networkEnv: 'corporate',
+        targetHint: { hostname: 'shop-web', vulnPort: 443, vulnService: 'https' },
+        generateTargets: () => ({}),
         steps: [
-            { command: 'nmap', argsTemplate: '{targetIP}', description: 'Fingerprint e-commerce platform' },
-            { command: 'webaudit', argsTemplate: '{targetIP}', description: 'Find injection point' },
-            { command: 'sqlinject', argsTemplate: '{targetIP}', description: 'Access admin panel via SQLi' },
-            { command: 'implant', argsTemplate: '{targetIP}', description: 'Install JS skimmer' }
+            { command: 'scan', description: 'Scan the e-commerce network', validation: 'subnet' },
+            { command: 'nmap', description: 'Fingerprint the web server', validation: 'target-ip' },
+            { command: 'connect', description: 'Connect to the shop server', validation: 'target-ip' },
+            { command: 'webaudit', description: 'Find injection point in checkout', validation: 'any' },
+            { command: 'sqlinject', description: 'SQLi into admin panel', validation: 'any' },
+            { command: 'implant', argsTemplate: 'skimmer.js', description: 'Install JS card skimmer', validation: 'any' }
         ]
     },
     {
@@ -64,18 +75,22 @@ export const WEB_QUESTS = [
         name: 'API Key Theft',
         category: 'web',
         difficulty: 4,
-        briefing: 'A SaaS startup has exposed API keys in their test environment. Sniff the traffic and extract the keys.',
+        briefing: 'A SaaS startup has exposed API keys in their test environment. Their dev infrastructure sits on 192.168.x.x. Scan the network, sniff traffic for tokens, then extract the keys from their API endpoint.',
         reward: 600,
         xpReward: 40,
         repReward: 10,
         detectionRisk: 25,
         requiredTools: ['nmap', 'wireshark', 'burpsuite'],
-        generateTargets: () => ({ targetIP: randomIP() }),
+        networkEnv: 'datacenter',
+        targetHint: { hostname: 'api-staging', vulnPort: 8443, vulnService: 'https' },
+        generateTargets: () => ({}),
         steps: [
-            { command: 'nmap', argsTemplate: '{targetIP}', description: 'Discover API endpoints' },
-            { command: 'sniff', argsTemplate: '', description: 'Capture API traffic' },
-            { command: 'webaudit', argsTemplate: '{targetIP}', description: 'Analyze API for auth flaws' },
-            { command: 'download', argsTemplate: '{targetIP}', description: 'Extract API keys' }
+            { command: 'scan', description: 'Discover the staging environment', validation: 'subnet' },
+            { command: 'nmap', description: 'Map API endpoints on the server', validation: 'target-ip' },
+            { command: 'connect', description: 'Connect to the staging server', validation: 'target-ip' },
+            { command: 'sniff', description: 'Capture API traffic for auth tokens', validation: 'none' },
+            { command: 'webaudit', description: 'Analyze API for auth bypass flaws', validation: 'any' },
+            { command: 'download', argsTemplate: 'api-keys.json', description: 'Extract the API keys', validation: 'any' }
         ]
     },
     {
@@ -83,18 +98,22 @@ export const WEB_QUESTS = [
         name: 'Crypto Exchange Breach',
         category: 'web',
         difficulty: 4,
-        briefing: 'A small crypto exchange has a vulnerable withdrawal endpoint. Exploit it to redirect funds.',
+        briefing: 'A small crypto exchange has a vulnerable withdrawal endpoint. The exchange infrastructure runs on 10.0.x.x. Audit the withdrawal API, bypass authentication, and redirect funds to our wallet.',
         reward: 800,
         xpReward: 50,
         repReward: 12,
         detectionRisk: 35,
         requiredTools: ['nmap', 'burpsuite', 'sqlmap'],
-        generateTargets: () => ({ targetIP: randomIP() }),
+        networkEnv: 'datacenter',
+        targetHint: { hostname: 'exchange-api', vulnPort: 443, vulnService: 'https' },
+        generateTargets: () => ({}),
         steps: [
-            { command: 'nmap', argsTemplate: '{targetIP}', description: 'Map exchange infrastructure' },
-            { command: 'webaudit', argsTemplate: '{targetIP}', description: 'Audit withdrawal API' },
-            { command: 'sqlinject', argsTemplate: '{targetIP}', description: 'Bypass withdrawal auth' },
-            { command: 'download', argsTemplate: '{targetIP}', description: 'Siphon crypto wallets' }
+            { command: 'scan', description: 'Scan the exchange infrastructure', validation: 'subnet' },
+            { command: 'nmap', description: 'Map the exchange API server', validation: 'target-ip' },
+            { command: 'connect', description: 'Connect to the API backend', validation: 'target-ip' },
+            { command: 'webaudit', description: 'Audit withdrawal endpoint', validation: 'any' },
+            { command: 'sqlinject', description: 'Bypass withdrawal authentication', validation: 'any' },
+            { command: 'download', argsTemplate: 'wallet-transfer.log', description: 'Siphon crypto to our wallet', validation: 'any' }
         ]
     }
 ];

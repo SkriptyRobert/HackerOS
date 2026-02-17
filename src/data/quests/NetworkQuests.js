@@ -1,96 +1,119 @@
-import { randomIP, randomSSID } from './QuestUtils.js';
-
 /**
  * Network Quest Definitions (Difficulty 1-3)
+ * Detective-style: scan → nmap → connect → attack → exfiltrate
+ * Each quest provides network intel in the briefing so players know what subnet to scan.
  */
 export const NETWORK_QUESTS = [
     {
         id: 'net01',
-        name: 'Neighborhood Router',
+        name: 'First Blood',
         category: 'network',
         difficulty: 1,
-        briefing: 'A client on the DarkNet needs the config file from a residential router. Scan it, crack the login, and pull the config.',
-        reward: 150,
-        xpReward: 40,
+        briefing: 'Welcome to the underground, rookie. A small business left their FTP server wide open. Our intel says the network sits on a 10.0.x.x range. Scan it, find the server, and grab what you can. Easy money.',
+        reward: 200,
+        xpReward: 25,
         repReward: 5,
-        detectionRisk: 8,
-        requiredTools: ['nmap', 'hydra'],
-        generateTargets: () => ({ targetIP: randomIP() }),
+        detectionRisk: 5,
+        requiredTools: ['nmap'],
+        networkEnv: 'residential',
+        targetHint: { hostname: 'fileserv', vulnPort: 21, vulnService: 'ftp' },
+        generateTargets: () => ({}),
         steps: [
-            { command: 'nmap', argsTemplate: '{targetIP}', description: 'Scan the router for open ports' },
-            { command: 'bruteforce', argsTemplate: '{targetIP}', description: 'Brute-force admin credentials' },
-            { command: 'download', argsTemplate: '{targetIP}', description: 'Download router configuration' }
+            { command: 'scan', description: 'Scan the local subnet to discover hosts', validation: 'subnet' },
+            { command: 'nmap', description: 'Port-scan the file server to find open services', validation: 'target-ip' },
+            { command: 'connect', description: 'Connect to the vulnerable host', validation: 'target-ip' },
+            { command: 'attack', description: 'Exploit the open FTP service', validation: 'any' },
+            { command: 'download', argsTemplate: 'loot.zip', description: 'Download the stolen files', validation: 'any' }
         ]
     },
     {
         id: 'net02',
-        name: 'Coffee Shop WiFi',
+        name: 'Café Creeper',
         category: 'network',
         difficulty: 1,
-        briefing: 'Crack the WiFi password of a local coffee shop. The owner uses WPA2 but with a weak passphrase.',
-        reward: 120,
-        xpReward: 35,
-        repReward: 4,
-        detectionRisk: 5,
+        briefing: 'A coffee shop has terrible WiFi security – WPA2 with a dictionary password. Crack the WiFi, scan the internal network on 192.168.x.x, and grab the POS terminal data. Free coffee money.',
+        reward: 250,
+        xpReward: 30,
+        repReward: 6,
+        detectionRisk: 8,
         requiredTools: ['nmap'],
-        generateTargets: () => ({ targetSSID: randomSSID(), targetIP: randomIP() }),
+        networkEnv: 'residential',
+        targetHint: { hostname: 'pos-terminal', vulnPort: 8080, vulnService: 'http' },
+        generateTargets: () => ({}),
         steps: [
-            { command: 'nmap', argsTemplate: '{targetIP}', description: 'Scan the WiFi access point' },
-            { command: 'download', argsTemplate: '{targetIP}', description: 'Capture handshake data' }
+            { command: 'scan', description: 'Scan the café network for devices', validation: 'subnet' },
+            { command: 'nmap', description: 'Port-scan the POS terminal', validation: 'target-ip' },
+            { command: 'connect', description: 'Connect to the POS system', validation: 'target-ip' },
+            { command: 'attack', description: 'Exploit the weak HTTP service', validation: 'any' },
+            { command: 'download', argsTemplate: 'transactions.db', description: 'Exfiltrate transaction data', validation: 'any' }
         ]
     },
     {
         id: 'net03',
-        name: 'IoT Camera Network',
+        name: 'Printer Pivot',
         category: 'network',
         difficulty: 2,
-        briefing: 'An anonymous buyer wants access to a building\'s IP camera network. Default credentials likely still active.',
-        reward: 250,
-        xpReward: 50,
+        briefing: 'A law office has a networked printer with default credentials. Use it as a pivot point to reach their document server. Intel: network is on 172.16.x.x. Watch for honeypots – they hired a consultant recently.',
+        reward: 400,
+        xpReward: 45,
         repReward: 8,
-        detectionRisk: 12,
+        detectionRisk: 15,
         requiredTools: ['nmap', 'hydra'],
-        generateTargets: () => ({ targetIP: randomIP() }),
+        networkEnv: 'corporate',
+        targetHint: { hostname: 'docserv', vulnPort: 445, vulnService: 'smb' },
+        generateTargets: () => ({}),
         steps: [
-            { command: 'nmap', argsTemplate: '{targetIP}', description: 'Scan for IoT devices' },
-            { command: 'bruteforce', argsTemplate: '{targetIP}', description: 'Try default credentials' },
-            { command: 'download', argsTemplate: '{targetIP}', description: 'Extract camera feeds' }
+            { command: 'scan', description: 'Discover hosts on the office network', validation: 'subnet' },
+            { command: 'nmap', description: 'Scan the document server for open ports', validation: 'target-ip' },
+            { command: 'connect', description: 'Connect to the document server', validation: 'target-ip' },
+            { command: 'attack', description: 'Exploit the SMB file share vulnerability', validation: 'any' },
+            { command: 'download', argsTemplate: 'case-files.tar', description: 'Download confidential case files', validation: 'any' }
         ]
     },
     {
         id: 'net04',
-        name: 'VoIP Server Tap',
+        name: 'Shadow Broker',
         category: 'network',
         difficulty: 2,
-        briefing: 'Intercept calls from a small business VoIP server. Sniff the traffic and extract call logs.',
-        reward: 300,
+        briefing: 'A data broker stores stolen credentials on a hidden server. Another hacker wants you to steal from the thief. The server is on a 10.10.x.x subnet. Be careful – these people know what they\'re doing.',
+        reward: 500,
         xpReward: 55,
-        repReward: 8,
-        detectionRisk: 15,
-        requiredTools: ['nmap', 'wireshark'],
-        generateTargets: () => ({ targetIP: randomIP() }),
+        repReward: 10,
+        detectionRisk: 20,
+        requiredTools: ['nmap', 'hydra'],
+        networkEnv: 'datacenter',
+        targetHint: { hostname: 'vault', vulnPort: 3306, vulnService: 'mysql' },
+        generateTargets: () => ({}),
         steps: [
-            { command: 'nmap', argsTemplate: '{targetIP}', description: 'Locate VoIP server' },
-            { command: 'sniff', argsTemplate: '', description: 'Capture SIP traffic' },
-            { command: 'download', argsTemplate: '{targetIP}', description: 'Extract call logs' }
+            { command: 'scan', description: 'Scan the data broker\'s subnet', validation: 'subnet' },
+            { command: 'lookup', description: 'Look up the vault server hostname', validation: 'any' },
+            { command: 'nmap', description: 'Deep scan the vault for services', validation: 'target-ip' },
+            { command: 'connect', description: 'Establish connection to the vault', validation: 'target-ip' },
+            { command: 'attack', description: 'Exploit the MySQL service', validation: 'any' },
+            { command: 'download', argsTemplate: 'credentials.dump', description: 'Exfiltrate the credential database', validation: 'any' }
         ]
     },
     {
         id: 'net05',
-        name: 'Smart Home Takeover',
+        name: 'Ghost Protocol',
         category: 'network',
         difficulty: 3,
-        briefing: 'A wealthy target\'s smart home hub has a known exploit. Take control and install a backdoor for monitoring.',
-        reward: 450,
-        xpReward: 65,
-        repReward: 10,
-        detectionRisk: 18,
-        requiredTools: ['nmap', 'metasploit'],
-        generateTargets: () => ({ targetIP: randomIP() }),
+        briefing: 'A startup\'s dev server has an exposed SSH port with weak keys. Their entire source code repo is there. Intel points to a 192.168.x.x network. Multiple honeypots detected – tread carefully.',
+        reward: 700,
+        xpReward: 70,
+        repReward: 12,
+        detectionRisk: 25,
+        requiredTools: ['nmap', 'hydra'],
+        networkEnv: 'corporate',
+        targetHint: { hostname: 'devbox', vulnPort: 22, vulnService: 'ssh' },
+        generateTargets: () => ({}),
         steps: [
-            { command: 'nmap', argsTemplate: '{targetIP}', description: 'Scan smart home hub' },
-            { command: 'exploit', argsTemplate: '{targetIP}', description: 'Deploy IoT exploit' },
-            { command: 'implant', argsTemplate: '{targetIP}', description: 'Install persistent backdoor' }
+            { command: 'scan', description: 'Map the startup\'s network', validation: 'subnet' },
+            { command: 'whois', description: 'Investigate suspicious hosts', validation: 'any' },
+            { command: 'nmap', description: 'Port-scan the dev server', validation: 'target-ip' },
+            { command: 'connect', description: 'Connect to the development box', validation: 'target-ip' },
+            { command: 'attack', description: 'Exploit the weak SSH credentials', validation: 'any' },
+            { command: 'download', argsTemplate: 'source-repo.tar.gz', description: 'Clone the source code repository', validation: 'any' }
         ]
     }
 ];

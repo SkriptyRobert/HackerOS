@@ -1,7 +1,6 @@
-import { randomIP, randomHash } from './QuestUtils.js';
-
 /**
  * Database Quest Definitions (Difficulty 3-5)
+ * Detective-style: scan → nmap → connect → bruteforce/sqlinject → exfiltrate
  */
 export const DATABASE_QUESTS = [
     {
@@ -9,18 +8,22 @@ export const DATABASE_QUESTS = [
         name: 'University Records',
         category: 'database',
         difficulty: 3,
-        briefing: 'A student is paying big money to have their grades changed. Access the university database and modify records.',
+        briefing: 'A student is paying big money to have their grades changed. The university database server is on a 172.16.x.x academic network. Find it, crack the SSH login, inject SQL to modify records, and extract proof.',
         reward: 450,
         xpReward: 35,
         repReward: 8,
         detectionRisk: 20,
         requiredTools: ['nmap', 'hydra', 'sqlmap'],
-        generateTargets: () => ({ targetIP: randomIP(), targetHash: randomHash() }),
+        networkEnv: 'corporate',
+        targetHint: { hostname: 'db-student', vulnPort: 22, vulnService: 'ssh' },
+        generateTargets: () => ({}),
         steps: [
-            { command: 'nmap', argsTemplate: '{targetIP}', description: 'Scan university network' },
-            { command: 'bruteforce', argsTemplate: '{targetIP}', description: 'Crack SSH credentials' },
-            { command: 'sqlinject', argsTemplate: '{targetIP}', description: 'Access student database' },
-            { command: 'download', argsTemplate: '{targetIP}', description: 'Modify and extract records' }
+            { command: 'scan', description: 'Scan the university network', validation: 'subnet' },
+            { command: 'nmap', description: 'Port-scan the database server', validation: 'target-ip' },
+            { command: 'connect', description: 'Connect to the DB server', validation: 'target-ip' },
+            { command: 'bruteforce', description: 'Crack the SSH credentials', validation: 'any' },
+            { command: 'sqlinject', description: 'Access and modify student records', validation: 'any' },
+            { command: 'download', argsTemplate: 'records.csv', description: 'Extract modified transcript', validation: 'any' }
         ]
     },
     {
@@ -28,18 +31,22 @@ export const DATABASE_QUESTS = [
         name: 'Hospital Patient Data',
         category: 'database',
         difficulty: 4,
-        briefing: 'Medical records are worth a fortune on the DarkNet. A hospital server has outdated security patches.',
+        briefing: 'Medical records are worth a fortune on the DarkNet. A hospital server has outdated security patches. Network sits on 10.0.x.x. Find the patient database, exploit the legacy server, and exfiltrate records.',
         reward: 700,
         xpReward: 45,
         repReward: 10,
         detectionRisk: 30,
         requiredTools: ['nmap', 'metasploit', 'sqlmap'],
-        generateTargets: () => ({ targetIP: randomIP() }),
+        networkEnv: 'corporate',
+        targetHint: { hostname: 'emr-server', vulnPort: 1433, vulnService: 'mssql' },
+        generateTargets: () => ({}),
         steps: [
-            { command: 'nmap', argsTemplate: '{targetIP}', description: 'Scan hospital network' },
-            { command: 'exploit', argsTemplate: '{targetIP}', description: 'Exploit legacy server' },
-            { command: 'sqlinject', argsTemplate: '{targetIP}', description: 'Query patient database' },
-            { command: 'download', argsTemplate: '{targetIP}', description: 'Exfiltrate patient records' }
+            { command: 'scan', description: 'Discover hospital network hosts', validation: 'subnet' },
+            { command: 'nmap', description: 'Scan the EMR server ports', validation: 'target-ip' },
+            { command: 'connect', description: 'Connect to the medical records server', validation: 'target-ip' },
+            { command: 'exploit', description: 'Exploit unpatched MSSQL service', validation: 'any' },
+            { command: 'sqlinject', description: 'Query patient database tables', validation: 'any' },
+            { command: 'download', argsTemplate: 'patient-data.tar', description: 'Exfiltrate patient records', validation: 'any' }
         ]
     },
     {
@@ -47,18 +54,21 @@ export const DATABASE_QUESTS = [
         name: 'Insurance Company Leak',
         category: 'database',
         difficulty: 4,
-        briefing: 'Extract policy holder data from an insurance company. They store everything in plain text.',
+        briefing: 'Extract policy holder data from an insurance company. They store everything in plain text like animals. The admin panel is on a 192.168.x.x internal network. Brute-force the login and take everything.',
         reward: 650,
         xpReward: 42,
         repReward: 9,
         detectionRisk: 28,
         requiredTools: ['nmap', 'hydra', 'sqlmap'],
-        generateTargets: () => ({ targetIP: randomIP(), targetHash: randomHash() }),
+        networkEnv: 'corporate',
+        targetHint: { hostname: 'ins-admin', vulnPort: 8080, vulnService: 'http' },
+        generateTargets: () => ({}),
         steps: [
-            { command: 'nmap', argsTemplate: '{targetIP}', description: 'Find database server' },
-            { command: 'bruteforce', argsTemplate: '{targetIP}', description: 'Crack admin login' },
-            { command: 'crack', argsTemplate: '{targetHash}', description: 'Crack password hash' },
-            { command: 'download', argsTemplate: '{targetIP}', description: 'Download policy data' }
+            { command: 'scan', description: 'Scan the insurance network', validation: 'subnet' },
+            { command: 'nmap', description: 'Find the admin panel server', validation: 'target-ip' },
+            { command: 'connect', description: 'Connect to the admin server', validation: 'target-ip' },
+            { command: 'bruteforce', description: 'Crack the admin login', validation: 'any' },
+            { command: 'download', argsTemplate: 'policies.csv', description: 'Download all policy data', validation: 'any' }
         ]
     },
     {
@@ -66,19 +76,23 @@ export const DATABASE_QUESTS = [
         name: 'Law Firm Confidential',
         category: 'database',
         difficulty: 5,
-        briefing: 'A rival firm is paying for case files. The target uses encrypted storage but weak network security.',
+        briefing: 'A rival firm is paying for case files. The target uses encrypted storage but weak network security. Their file server is on 10.10.x.x. Exploit the server, crack the encryption, and deliver the goods.',
         reward: 900,
         xpReward: 55,
         repReward: 12,
         detectionRisk: 35,
         requiredTools: ['nmap', 'metasploit', 'john', 'crypter'],
-        generateTargets: () => ({ targetIP: randomIP(), targetHash: randomHash() }),
+        networkEnv: 'corporate',
+        targetHint: { hostname: 'lawfiles', vulnPort: 445, vulnService: 'smb' },
+        generateTargets: () => ({}),
         steps: [
-            { command: 'nmap', argsTemplate: '{targetIP}', description: 'Map law firm network' },
-            { command: 'exploit', argsTemplate: '{targetIP}', description: 'Exploit file server' },
-            { command: 'crack', argsTemplate: '{targetHash}', description: 'Crack encryption key' },
-            { command: 'encrypt', argsTemplate: '', description: 'Re-encrypt exfiltrated data' },
-            { command: 'download', argsTemplate: '{targetIP}', description: 'Transfer case files' }
+            { command: 'scan', description: 'Map the law firm network', validation: 'subnet' },
+            { command: 'nmap', description: 'Scan the file server', validation: 'target-ip' },
+            { command: 'connect', description: 'Connect to the file server', validation: 'target-ip' },
+            { command: 'exploit', description: 'Exploit SMB vulnerability', validation: 'any' },
+            { command: 'crack', description: 'Crack the file encryption key', validation: 'any' },
+            { command: 'download', argsTemplate: 'case-files.enc', description: 'Transfer encrypted case files', validation: 'any' },
+            { command: 'encrypt', description: 'Re-encrypt data for safe delivery', validation: 'none' }
         ]
     }
 ];
