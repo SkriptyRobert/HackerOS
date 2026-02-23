@@ -8,6 +8,7 @@ export default class NetworkSimulator {
     constructor() {
         this.activeNetwork = null;  // Currently generated subnet
         this.connectedHost = null;  // Host the player is currently connected to
+        this.connectedPort = null;  // Specific port the player is connected to
         this.scannedHosts = [];     // IPs the player has discovered via scan
         this.nmappedHosts = {};     // IP -> port scan results
     }
@@ -123,6 +124,14 @@ export default class NetworkSimulator {
             }
         }
 
+        // Network Personality Traits (Design 2.0)
+        const traits = {
+            hasIDS: environment === 'government' || environment === 'military' || (environment === 'corporate' && Math.random() > 0.5),
+            isEncrypted: environment === 'military' || (environment === 'corporate' && Math.random() > 0.7),
+            isAirGapped: environment === 'military' && Math.random() > 0.8,
+            hasTrace: environment === 'government' || environment === 'military'
+        };
+
         this.activeNetwork = {
             environment,
             subnetPrefix,
@@ -130,12 +139,14 @@ export default class NetworkSimulator {
             domain,
             hosts,
             targetHost,
-            difficulty: template.difficulty
+            difficulty: template.difficulty,
+            traits // Store traits
         };
 
         this.scannedHosts = [];
         this.nmappedHosts = {};
         this.connectedHost = null;
+        this.connectedPort = null;
 
         return this.activeNetwork;
     }
@@ -203,19 +214,32 @@ export default class NetworkSimulator {
     }
 
     /**
-     * Connect to a host.
+     * Connect to a host on a specific port.
      */
-    connectToHost(ip) {
+    connectToHost(ip, port) {
         if (!this.activeNetwork) return { success: false, message: 'No active network.' };
 
         const host = this.activeNetwork.hosts.find(h => h.ip === ip);
         if (!host) return { success: false, message: `Host ${ip} not found.` };
+
+        if (port) {
+            const portNum = parseInt(port, 10);
+            const portInfo = host.ports.find(p => parseInt(p.port, 10) === portNum);
+            if (!portInfo) {
+                return { success: false, message: `Port ${port} is not open on ${ip}.` };
+            }
+            this.connectedPort = portInfo;
+        } else {
+            return { success: false, message: `A target port is required (e.g., connect ${ip} 21).` };
+        }
 
         this.connectedHost = host;
         return {
             success: true,
             ip: host.ip,
             hostname: host.hostname,
+            port: this.connectedPort.port,
+            service: this.connectedPort.service,
             isTarget: host.isTarget,
             isHoneypot: host.isHoneypot
         };
@@ -293,6 +317,7 @@ export default class NetworkSimulator {
             hostname: this.connectedHost.hostname,
             os: this.connectedHost.os,
             ports: this.connectedHost.ports,
+            connectedPort: this.connectedPort,
             isTarget: this.connectedHost.isTarget,
             isHoneypot: this.connectedHost.isHoneypot
         };
@@ -306,11 +331,36 @@ export default class NetworkSimulator {
     }
 
     /**
+     * Check if the current network has an active IDS.
+     * @returns {boolean}
+     */
+    hasIDS() {
+        return this.activeNetwork?.traits?.hasIDS || false;
+    }
+
+    /**
+     * Check if the current network has strong encryption (requires key/crack).
+     * @returns {boolean}
+     */
+    isEncrypted() {
+        return this.activeNetwork?.traits?.isEncrypted || false;
+    }
+
+    /**
+     * Check if the current network has an active trace (increases heat faster).
+     * @returns {boolean}
+     */
+    hasTrace() {
+        return this.activeNetwork?.traits?.hasTrace || false;
+    }
+
+    /**
      * Reset state (when quest ends).
      */
     reset() {
         this.activeNetwork = null;
         this.connectedHost = null;
+        this.connectedPort = null;
         this.scannedHosts = [];
         this.nmappedHosts = {};
     }
@@ -336,6 +386,7 @@ export default class NetworkSimulator {
         return {
             activeNetwork: this.activeNetwork,
             connectedHost: this.connectedHost ? this.connectedHost.ip : null,
+            connectedPortNumber: this.connectedPort ? this.connectedPort.port : null,
             scannedHosts: this.scannedHosts,
             nmappedHosts: this.nmappedHosts
         };
@@ -350,6 +401,9 @@ export default class NetworkSimulator {
         // Reconnect to host if applicable
         if (data.connectedHost && this.activeNetwork) {
             this.connectedHost = this.activeNetwork.hosts.find(h => h.ip === data.connectedHost) || null;
+            if (this.connectedHost && data.connectedPortNumber) {
+                this.connectedPort = this.connectedHost.ports.find(p => p.port === data.connectedPortNumber) || null;
+            }
         }
     }
 }

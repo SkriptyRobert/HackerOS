@@ -38,7 +38,7 @@ export default class NetworkCommands {
 
         this.ui.addLine(`[*] Scanning subnet ${cidr}...`, '#ffff00');
 
-        const duration = 3000;
+        const duration = 6000;
         this.ui.showProcessing(duration, () => {
             const result = this.networkSim.scanSubnet(cidr);
             if (!result || !result.success) {
@@ -51,7 +51,19 @@ export default class NetworkCommands {
             // Apply network upgrade scan range filter
             const scanRange = this.upgradeSystem ? this.upgradeSystem.getNetworkScanRange() : 1.0;
             const visibleCount = Math.max(2, Math.ceil(result.hosts.length * scanRange));
-            const visibleHosts = result.hosts.slice(0, visibleCount);
+
+            // Guarantee target is always discoverable to prevent soft-locks at low scan range
+            let hostsCopy = [...result.hosts];
+            const targetIp = this.networkSim.activeNetwork?.targetHost?.ip;
+            if (targetIp) {
+                const targetIndex = hostsCopy.findIndex(h => h.ip === targetIp);
+                if (targetIndex >= visibleCount) {
+                    const swapIdx = Math.floor(Math.random() * visibleCount);
+                    [hostsCopy[targetIndex], hostsCopy[swapIdx]] = [hostsCopy[swapIdx], hostsCopy[targetIndex]];
+                }
+            }
+
+            const visibleHosts = hostsCopy.slice(0, visibleCount);
             const hiddenCount = result.hosts.length - visibleCount;
 
             this.ui.addLine('', '#000000');
@@ -71,7 +83,7 @@ export default class NetworkCommands {
             this.ui.addLine('', '#000000');
             this.ui.addLine('[*] Use "nmap <ip>" to scan ports on a specific host.', '#888888');
 
-            this._addHeat(2);
+            this._addHeat(3);
             this._validateQuest('scan', cidr);
         });
     }
@@ -89,7 +101,7 @@ export default class NetworkCommands {
         const ip = args.trim();
         this.ui.addLine(`[*] Starting Nmap scan on ${ip}...`, '#ffff00');
 
-        const duration = 2500;
+        const duration = 5000;
         this.ui.showProcessing(duration, () => {
             // Try detective network scan first
             if (this.networkSim.activeNetwork) {
@@ -113,10 +125,10 @@ export default class NetworkCommands {
 
                     if (result.isHoneypot) {
                         // Don't tell the player directly, but add extra heat
-                        this._addHeat(5);
+                        this._addHeat(8);
                     }
 
-                    this._addHeat(1);
+                    this._addHeat(2);
                     this._validateQuest('nmap', ip);
                     return;
                 } else if (result) {
@@ -142,45 +154,54 @@ export default class NetworkCommands {
             this.ui.addLine(`[+] ${p.port}/tcp  open   ${p.service}`, '#00ff00');
         });
         this.ui.addLine(`[*] Scan complete. ${ports.length} open ports found.`, '#00ff00');
-        this._addHeat(1);
+        this._addHeat(2);
         this._validateQuest('nmap', ip);
     }
 
     /**
-     * Connect to a specific host.
-     * Usage: connect 192.168.1.45
+     * Connect to a specific host and port.
+     * Usage: connect 192.168.1.45 21
      */
     connect(args) {
         if (!args) {
-            this.ui.addLine('[USAGE] connect <ip-address>', '#ff8800');
+            this.ui.addLine('[USAGE] connect <ip-address> <port>', '#ff8800');
             return;
         }
 
-        const ip = args.trim();
-        this.ui.addLine(`[*] Connecting to ${ip}...`, '#ffff00');
+        const parts = args.trim().split(/\s+/);
+        if (parts.length < 2) {
+            this.ui.addLine('[USAGE] connect <ip-address> <port>', '#ff8800');
+            this.ui.addLine('  Example: connect 192.168.1.45 22', '#888888');
+            return;
+        }
 
-        const duration = 1500;
+        const ip = parts[0];
+        const port = parts[1];
+
+        this.ui.addLine(`[*] Connecting to ${ip}:${port}...`, '#ffff00');
+
+        const duration = 3000;
         this.ui.showProcessing(duration, () => {
-            const result = this.networkSim.connectToHost(ip);
+            const result = this.networkSim.connectToHost(ip, port);
 
             if (!result.success) {
                 this.ui.addLine(`[!] ${result.message}`, '#ff4444');
                 return;
             }
 
-            this.ui.addLine(`[+] Connected to ${result.hostname} (${result.ip})`, '#00ff00');
+            this.ui.addLine(`[+] Connected to ${result.hostname} (${result.ip}) on port ${result.port}`, '#00ff00');
 
             if (result.isHoneypot) {
                 // Honeypot trap!
                 this.ui.addLine(`[+] Connection established. System appears normal.`, '#00ff00');
-                this._addHeat(10);
+                this._addHeat(15);
             } else if (result.isTarget) {
                 this.ui.addLine(`[+] Connection stable. Ready for further operations.`, '#00ff00');
             } else {
                 this.ui.addLine(`[+] Connection established.`, '#00ff00');
             }
 
-            this._validateQuest('connect', ip);
+            this._validateQuest('connect', `${ip} ${port}`);
         });
     }
 
@@ -197,7 +218,7 @@ export default class NetworkCommands {
         const query = args.trim();
         this.ui.addLine(`[*] DNS lookup for "${query}"...`, '#ffff00');
 
-        const duration = 1000;
+        const duration = 2000;
         this.ui.showProcessing(duration, () => {
             const result = this.networkSim.lookupHostname(query);
 
@@ -228,7 +249,7 @@ export default class NetworkCommands {
         const ip = args.trim();
         this.ui.addLine(`[*] WHOIS lookup for ${ip}...`, '#ffff00');
 
-        const duration = 1200;
+        const duration = 2500;
         this.ui.showProcessing(duration, () => {
             const result = this.networkSim.whoisLookup(ip);
 
@@ -249,49 +270,27 @@ export default class NetworkCommands {
     }
 
     /**
-     * Attack the connected host. Auto-detects vulnerable port, or accepts manual port/service.
-     * Usage: attack         (auto-detect)
-     *        attack 3306    (specific port)
+     * Attack the currently connected host and port.
+     * Usage: attack
      */
     attack(args) {
-        if (!this.networkSim.connectedHost) {
-            this.ui.addLine('[!] Not connected to any host. Use "connect <ip>" first.', '#ff4444');
+        const hostInfo = this.networkSim.getConnectedHostInfo();
+        if (!hostInfo || !hostInfo.connectedPort) {
+            this.ui.addLine('[!] Not connected to a specific service. Use "connect <ip> <port>" first.', '#ff4444');
             return;
         }
 
-        const host = this.networkSim.connectedHost;
-
-        // Auto-detect or manual port targeting
-        let targetPort;
         if (args && args.trim()) {
-            const parts = args.trim().split(/\s+/);
-            const port = parseInt(parts[0], 10);
-            if (isNaN(port)) {
-                this.ui.addLine('[!] Invalid port number.', '#ff4444');
-                return;
-            }
-            targetPort = host.ports.find(p => p.port === port);
-            if (!targetPort) {
-                this.ui.addLine(`[!] Port ${port} is not open on ${host.ip}.`, '#ff4444');
-                this.ui.addLine('[*] Run "nmap <ip>" to see open ports.', '#888888');
-                return;
-            }
-        } else {
-            // Auto-detect: find the vulnerable port
-            targetPort = host.ports.find(p => p.vulnerable);
-            if (!targetPort) {
-                // Try any port
-                targetPort = host.ports[0];
-            }
-            if (!targetPort) {
-                this.ui.addLine('[!] No exploitable services found on this host.', '#ff4444');
-                return;
-            }
+            this.ui.addLine('[!] "attack" no longer takes arguments. It attacks the port you are connected to.', '#ff8800');
+            return;
         }
+
+        const host = hostInfo;
+        const targetPort = host.connectedPort;
 
         this.ui.addLine(`[*] Attacking ${host.ip}:${targetPort.port} (${targetPort.service})...`, '#ffff00');
 
-        const duration = 4000;
+        const duration = 8000;
         this.ui.showProcessing(duration, () => {
             if (host.isHoneypot) {
                 this.ui.addLine('', '#000000');
@@ -300,7 +299,7 @@ export default class NetworkCommands {
                 this.ui.addLine('  ║   Trace initiated on your IP!       ║', '#ff0000');
                 this.ui.addLine('  ║   Connection terminated.             ║', '#ff0000');
                 this.ui.addLine('  ╚══════════════════════════════════════╝', '#ff0000');
-                this._addHeat(25);
+                this._addHeat(35);
                 this.networkSim.connectedHost = null;
                 return;
             }
@@ -312,7 +311,7 @@ export default class NetworkCommands {
                 this.ui.addLine(`[+] Host: ${host.hostname} (${host.ip})`, '#00ff00');
                 this.ui.addLine(`[+] Access: ROOT`, '#00ff00');
                 this.ui.addLine('', '#000000');
-                this._addHeat(5);
+                this._addHeat(8);
                 this._validateQuest('attack', `${targetPort.port} ${targetPort.service}`);
             } else {
                 this.ui.addLine(`[!] Attack failed. ${targetPort.service} on port ${targetPort.port} is patched.`, '#ff8800');
@@ -321,7 +320,7 @@ export default class NetworkCommands {
                 if (vulnPort) {
                     this.ui.addLine(`[*] Try targeting a different service. Nmap results may reveal weaknesses.`, '#888888');
                 }
-                this._addHeat(3);
+                this._addHeat(5);
             }
         });
     }

@@ -130,6 +130,7 @@ export default class QuestTracker {
             quest: this.activeQuest,
             targets: this.targets
         });
+        this.emitter.emit('quest-updated', this.activeQuest);
 
         return true;
     }
@@ -186,6 +187,22 @@ export default class QuestTracker {
                 // Args must contain a substring (partial match)
                 argsValid = expectedArgs ? providedArgs.includes(expectedArgs) : true;
                 break;
+            case 'target-ip-port':
+                // Must match the target IP AND the vulnerable port
+                if (this.networkSim && this.networkSim.activeNetwork) {
+                    const targetIp = this.networkSim.activeNetwork.targetHost.ip;
+                    const vulnPort = this.networkSim.activeNetwork.targetHost.ports.find(p => p.vulnerable)?.port;
+                    argsValid = providedArgs === `${targetIp} ${vulnPort}`;
+                    if (!argsValid) {
+                        return {
+                            valid: false, stepCompleted: false, questCompleted: false,
+                            message: `Invalid target or port. You must connect to the correct IP and vulnerable port (e.g. connect ${targetIp} ${vulnPort || '21'}).`
+                        };
+                    }
+                } else {
+                    argsValid = !expectedArgs || providedArgs === expectedArgs;
+                }
+                break;
             case 'target-ip':
                 // Must match the target IP from network simulation
                 if (this.networkSim && this.networkSim.activeNetwork) {
@@ -228,6 +245,7 @@ export default class QuestTracker {
 
         // Step is valid – complete it
         this.completedStepIndex++;
+        this.emitter.emit('quest-updated', this.activeQuest);
 
         const isQuestComplete = this.completedStepIndex >= this.activeQuest.steps.length - 1;
 
@@ -257,11 +275,11 @@ export default class QuestTracker {
     _getHint(step) {
         if (!step) return '';
         if (this.totalQuestsCompleted < 3) {
-            // Full hint
-            return `\n  💡 Tip: try '${step.command} ${step.resolvedArgs || ''}'`;
+            // Beginner hint: describe what to do, not the exact command
+            return `\n  💡 Tip: ${step.description}`;
         } else if (this.totalQuestsCompleted < 6) {
-            // Partial hint (just the command)
-            return `\n  💡 Hint: use the '${step.command}' command`;
+            // Intermediate hint: vague
+            return `\n  💡 Think about what tool fits this task...`;
         }
         // No hint for experienced players
         return '';

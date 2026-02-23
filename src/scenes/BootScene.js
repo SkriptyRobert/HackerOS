@@ -12,10 +12,11 @@ export default class BootScene extends Phaser.Scene {
         this.load.image('bg_desktop', 'assets/bg_desktop.png');
         this.load.image('bg_terminal', 'assets/bg_terminal.png');
         this.load.image('bg_mission', 'assets/bg_mission.png');
-        this.load.image('icon_terminal', 'assets/icon_terminal.png');
-        this.load.image('icon_upgrade', 'assets/icon_upgrade.png');
-        this.load.image('icon_mission', 'assets/icon_contracts.png');
-        this.load.image('icon_messenger', 'assets/icon_messenger.png');
+        this.load.svg('icon_terminal', 'assets/icon_terminal.svg');
+        this.load.svg('icon_upgrade', 'assets/icon_upgrade.svg');
+        this.load.svg('icon_mission', 'assets/icon_contracts.svg');
+        this.load.svg('icon_messenger', 'assets/icon_messenger.svg');
+        this.load.svg('icon_intel', 'assets/icon_intel.svg'); // New intel toggle
 
         // Handle missing assets gracefully
         this.load.on('loaderror', (fileObj) => {

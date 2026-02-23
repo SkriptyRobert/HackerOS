@@ -15,6 +15,8 @@ import NetworkSimulator from './systems/NetworkSimulator.js';
 import NPCSystem from './systems/NPCSystem.js';
 import SoundManager from './systems/SoundManager.js';
 import PerformanceTracker from './systems/PerformanceTracker.js';
+import GlobalState from './systems/GlobalState.js';
+import FactionSystem from './systems/FactionSystem.js';
 
 // ─── Shared Event Emitter ───────────────────────────────────────
 const emitter = new Phaser.Events.EventEmitter();
@@ -31,6 +33,8 @@ const networkSim = new NetworkSimulator();
 const npcSystem = new NPCSystem(emitter);
 const soundManager = new SoundManager();
 const performanceTracker = new PerformanceTracker(emitter);
+const globalState = new GlobalState(emitter);
+const factionSystem = new FactionSystem(emitter);
 
 // Link QuestTracker to NetworkSimulator for detective quests
 questTracker.networkSim = networkSim;
@@ -61,6 +65,8 @@ function saveGame() {
             defense: defense.serialize(),
             networkSim: networkSim.serialize(),
             npcSystem: npcSystem.serialize(),
+            globalState: globalState.serialize(),
+            factionSystem: factionSystem.serialize(),
             performanceTracker: performanceTracker.serialize(),
             savedAt: Date.now()
         };
@@ -121,6 +127,8 @@ function loadGame() {
             ['defense', defense, data.defense],
             ['networkSim', networkSim, data.networkSim],
             ['npcSystem', npcSystem, data.npcSystem],
+            ['globalState', globalState, data.globalState],
+            ['factionSystem', factionSystem, data.factionSystem],
             ['performanceTracker', performanceTracker, data.performanceTracker]
         ];
 
@@ -198,6 +206,8 @@ game.registry.set('systems', {
     defense,
     networkSim,
     npcSystem,
+    globalState,
+    factionSystem,
     soundManager,
     performanceTracker,
     emitter

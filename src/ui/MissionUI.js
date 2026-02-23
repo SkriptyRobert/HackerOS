@@ -225,11 +225,6 @@ export default class MissionUI {
                 fontFamily: '"Courier New", Courier, monospace', fontSize: '12px', color: '#00ff00'
             });
             this.uiElements.push(stepText);
-
-            const cmdText = this.scene.add.text(450, 198 + i * 22, `[${step.command}]`, {
-                fontFamily: '"Courier New", Courier, monospace', fontSize: '10px', color: '#888888'
-            });
-            this.uiElements.push(cmdText);
         });
 
         const rewardY = 210 + quest.steps.length * 22;
@@ -315,20 +310,15 @@ export default class MissionUI {
         quest.steps.forEach((step, i) => {
             const isDone = i <= stats.completedStepIndex;
             const isCurrent = i === stats.completedSteps;
-            const icon = isDone ? '✓' : (isCurrent ? '→' : '○');
-            const color = isDone ? '#006600' : (isCurrent ? '#ffff00' : '#888888');
+            const isFuture = !isDone && !isCurrent;
+            const icon = isDone ? '✓' : (isCurrent ? '→' : '?');
+            const color = isDone ? '#006600' : (isCurrent ? '#ffff00' : '#555555');
+            const desc = isFuture ? '█████████████████████' : step.description;
 
-            const stepText = this.scene.add.text(55, 185 + i * 28, `  ${icon} ${step.description}`, {
+            const stepText = this.scene.add.text(55, 185 + i * 28, `  ${icon} ${desc}`, {
                 fontFamily: '"Courier New", Courier, monospace', fontSize: '12px', color
             });
             this.uiElements.push(stepText);
-
-            if (isCurrent) {
-                const cmdHint = this.scene.add.text(55, 185 + i * 28 + 14, `    → ${step.command} ${step.resolvedArgs || ''}`, {
-                    fontFamily: '"Courier New", Courier, monospace', fontSize: '10px', color: '#00ccff'
-                });
-                this.uiElements.push(cmdHint);
-            }
         });
 
         const instrY = 200 + quest.steps.length * 28;
@@ -337,7 +327,7 @@ export default class MissionUI {
         instrBg.fillRect(40, instrY, 720, 35);
         this.uiElements.push(instrBg);
 
-        const instr = this.scene.add.text(50, instrY + 5, '💡 Open the Terminal and execute the commands in order to complete this contract.', {
+        const instr = this.scene.add.text(50, instrY + 5, '💡 Open the Terminal and investigate. Read the briefing for clues.', {
             fontFamily: '"Courier New", Courier, monospace', fontSize: '11px', color: '#ffff00',
             wordWrap: { width: 700 }
         });

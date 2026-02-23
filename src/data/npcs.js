@@ -1,13 +1,17 @@
 /**
  * NPC Data – Characters in the HackerOS underground world.
- * Each NPC has a handle, avatar color, personality, and quest-linked messages.
+ * Updated for Design 2.0: Factions, Avatars, Moods, Ideologies.
  */
 export const NPC_DATA = {
     'z3r0c00l': {
         handle: 'z3r0c00l',
         realName: 'Unknown',
-        color: '#00ff00',
         role: 'Mentor / Recruiter',
+        faction: 'underground',
+        avatarSvg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#050505"/><path d="M20,95 Q50,10 80,95" stroke="#00ff00" stroke-width="4" fill="none"/><circle cx="50" cy="45" r="15" fill="#00aa00"/><path d="M40,45 L60,45" stroke="#050505" stroke-width="4"/></svg>',
+        themeColor: '#00ff00', // Green
+        mood: 'neutral',
+        ideology: 'Start small, think big. Information wants to be free.',
         bio: 'Legendary hacker who\'s been around since the BBS days. Recruits new talent for the underground.',
         personality: 'calm, encouraging, uses old-school hacker slang',
         messages: {
@@ -36,8 +40,12 @@ export const NPC_DATA = {
     'ph4ntom': {
         handle: 'ph4ntom',
         realName: 'Unknown',
-        color: '#ff00ff',
         role: 'Data Broker',
+        faction: 'corporate',
+        avatarSvg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#050505"/><rect x="25" y="45" width="50" height="60" fill="#aa00aa"/><polygon points="50,45 25,65 50,75 75,65" fill="#ff00ff"/><circle cx="50" cy="25" r="16" fill="#550055"/></svg>',
+        themeColor: '#ff00ff', // Purple
+        mood: 'neutral',
+        ideology: 'Everything has a price. Loyalty is just a variable.',
         bio: 'Specializes in corporate espionage. Provides intel and buys stolen data.',
         personality: 'paranoid, professional, speaks in short sentences',
         messages: {
@@ -65,8 +73,12 @@ export const NPC_DATA = {
     'n1ghtshade': {
         handle: 'n1ghtshade',
         realName: 'Unknown',
-        color: '#ff4444',
         role: 'Exploit Developer',
+        faction: 'underground',
+        avatarSvg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#050505"/><polygon points="50,10 90,90 10,90" fill="#aa0000"/><circle cx="50" cy="65" r="12" fill="#ff4444"/><path d="M35,45 L65,45" stroke="#050505" stroke-width="5"/></svg>',
+        themeColor: '#ff4444', // Red
+        mood: 'neutral',
+        ideology: 'Burn it all down. Chaos is the only truth.',
         bio: 'Develops zero-day exploits. Runs a private tool shop on the DarkNet.',
         personality: 'aggressive, impatient, dark humor',
         messages: {
@@ -94,8 +106,12 @@ export const NPC_DATA = {
     'sp3ctr3': {
         handle: 'sp3ctr3',
         realName: 'Unknown',
-        color: '#00ccff',
         role: 'Government Insider',
+        faction: 'whistleblower',
+        avatarSvg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#050505"/><path d="M10,50 Q50,10 90,50 Q50,90 10,50" fill="#0066aa"/><circle cx="50" cy="50" r="15" fill="#00ccff"/><circle cx="50" cy="50" r="5" fill="#050505"/></svg>',
+        themeColor: '#00ccff', // Cyan
+        mood: 'neutral',
+        ideology: 'The truth must be revealed, no matter the cost.',
         bio: 'Claims to be a whistleblower. Provides access to government networks.',
         personality: 'nervous, secretive, idealistic',
         messages: {
@@ -123,8 +139,12 @@ export const NPC_DATA = {
     'gh0st': {
         handle: 'gh0st',
         realName: 'Unknown',
-        color: '#ffaa00',
         role: 'Military Contact',
+        faction: 'military',
+        avatarSvg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#050505"/><rect x="25" y="25" width="50" height="50" fill="#aa6600"/><rect x="35" y="15" width="30" height="10" fill="#ffaa00"/><rect x="35" y="35" width="30" height="10" fill="#050505"/></svg>',
+        themeColor: '#ffaa00', // Orange
+        mood: 'neutral',
+        ideology: 'Order through force. Control the network, control the war.',
         bio: 'Former military cyber division. Now sells access to classified networks.',
         personality: 'cold, efficient, military jargon',
         messages: {

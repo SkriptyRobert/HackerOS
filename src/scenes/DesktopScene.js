@@ -1,4 +1,6 @@
 
+import NPCPanel from '../ui/NPCPanel.js';
+
 /**
  * DesktopScene v2 – main hub with icons, quest indicator, threat alerts,
  * passive income ticker, and status bar.
@@ -36,6 +38,7 @@ export default class DesktopScene extends Phaser.Scene {
         this._createIcons();
         this._createClock();
         this._createQuestIndicator();
+        this._createNPCPanel();
 
         // Listen for system events
         this.emitter.on('credits-changed', this._updateStatusBar);
@@ -162,14 +165,14 @@ export default class DesktopScene extends Phaser.Scene {
 
     _createIcons() {
         const iconData = [
-            { x: 130, y: 280, icon: '>_', label: 'Terminal', scene: 'TerminalScene' },
-            { x: 310, y: 280, icon: '⬆', label: 'Upgrades', scene: 'UpgradeScene' },
-            { x: 490, y: 280, icon: '◆', label: 'DarkNet\nContracts', scene: 'MissionScene' },
-            { x: 670, y: 280, icon: '💬', label: 'Messenger', scene: 'MessengerScene' },
+            { x: 130, y: 280, iconKey: 'icon_terminal', label: 'Terminal', scene: 'TerminalScene' },
+            { x: 310, y: 280, iconKey: 'icon_upgrade', label: 'Upgrades', scene: 'UpgradeScene' },
+            { x: 490, y: 280, iconKey: 'icon_mission', label: 'DarkNet\nContracts', scene: 'MissionScene' },
+            { x: 670, y: 280, iconKey: 'icon_messenger', label: 'Messenger', scene: 'MessengerScene' },
         ];
 
         iconData.forEach(data => {
-            this._createIcon(data.x, data.y, data.icon, data.label, data.scene);
+            this._createIcon(data.x, data.y, data.iconKey, data.label, data.scene);
         });
 
         // Messenger notification badge
@@ -183,7 +186,7 @@ export default class DesktopScene extends Phaser.Scene {
         this._updateMessengerBadge();
     }
 
-    _createIcon(x, y, icon, label, sceneKey) {
+    _createIcon(x, y, iconKey, label, sceneKey) {
         const container = this.add.container(x, y);
 
         const box = this.add.graphics();
@@ -193,12 +196,9 @@ export default class DesktopScene extends Phaser.Scene {
         box.strokeRect(-40, -40, 80, 80);
         container.add(box);
 
-        const iconText = this.add.text(0, -5, icon, {
-            fontFamily: '"Courier New", Courier, monospace',
-            fontSize: '28px',
-            color: '#00ff00'
-        }).setOrigin(0.5);
-        container.add(iconText);
+        const iconImg = this.add.image(0, -10, iconKey);
+        iconImg.setScale(0.8);
+        container.add(iconImg);
 
         const labelText = this.add.text(0, 55, label, {
             fontFamily: '"Courier New", Courier, monospace',
@@ -217,8 +217,8 @@ export default class DesktopScene extends Phaser.Scene {
             box.fillRect(-40, -40, 80, 80);
             box.lineStyle(2, 0x33ff33, 1);
             box.strokeRect(-40, -40, 80, 80);
-            iconText.setColor('#33ff33');
-            iconText.setScale(1.1);
+            iconImg.setScale(0.9);
+            labelText.setColor('#33ff33');
         });
 
         hitZone.on('pointerout', () => {
@@ -227,8 +227,8 @@ export default class DesktopScene extends Phaser.Scene {
             box.fillRect(-40, -40, 80, 80);
             box.lineStyle(2, 0x00ff00, 0.6);
             box.strokeRect(-40, -40, 80, 80);
-            iconText.setColor('#00ff00');
-            iconText.setScale(1);
+            iconImg.setScale(0.8);
+            labelText.setColor('#00aa00');
         });
 
         hitZone.on('pointerdown', () => {
@@ -274,6 +274,76 @@ export default class DesktopScene extends Phaser.Scene {
         this._updateQuestIndicator();
     }
 
+    _createNPCPanel() {
+        // Position NPC panel just off the left edge initially, it manages its start pos
+        // We'll pass target fully deployed x,y coords
+        this.npcPanel = new NPCPanel(this, 10, 85);
+        this.npcPanel.create();
+        this._updateNPCPanel();
+
+        // Intel Toggle Button
+        const toggleBtn = this.add.container(25, 55).setDepth(110);
+
+        const btnBox = this.add.graphics();
+        btnBox.fillStyle(0x0a0a0a, 0.9);
+        btnBox.fillRect(-15, -15, 30, 30);
+        btnBox.lineStyle(1, 0x00ff00, 0.6);
+        btnBox.strokeRect(-15, -15, 30, 30);
+        toggleBtn.add(btnBox);
+
+        const btnImg = this.add.image(0, 0, 'icon_intel').setScale(0.35);
+        toggleBtn.add(btnImg);
+
+        const btnZone = this.add.zone(0, 0, 30, 30).setInteractive({ useHandCursor: true });
+        toggleBtn.add(btnZone);
+
+        btnZone.on('pointerover', () => {
+            btnBox.clear();
+            btnBox.fillStyle(0x002200, 1);
+            btnBox.fillRect(-15, -15, 30, 30);
+            btnBox.lineStyle(1, 0x33ff33, 1);
+            btnBox.strokeRect(-15, -15, 30, 30);
+            btnImg.setScale(0.42);
+        });
+
+        btnZone.on('pointerout', () => {
+            btnBox.clear();
+            btnBox.fillStyle(0x0a0a0a, 0.9);
+            btnBox.fillRect(-15, -15, 30, 30);
+            btnBox.lineStyle(1, 0x00ff00, 0.6);
+            btnBox.strokeRect(-15, -15, 30, 30);
+            btnImg.setScale(0.35);
+        });
+
+        btnZone.on('pointerdown', () => {
+            this.npcPanel.toggleVisibility();
+        });
+    }
+
+    _updateNPCPanel() {
+        if (!this.npcPanel) return;
+
+        const activeQuest = this.questTracker.getActiveQuest();
+        if (activeQuest) {
+            const handle = this.npcSystem.getNPCHandleForQuest(activeQuest.category);
+            const npc = this.npcSystem.getNPC(handle);
+            const targets = this.questTracker.getActiveTargets();
+            const step = this.questTracker.getCurrentStep();
+            const done = this.questTracker.getCompletedStepsCount();
+            const total = this.questTracker.getTotalSteps();
+
+            this.npcPanel.update({
+                activeQuest,
+                targets,
+                npc: npc || { handle: 'Contact', themeColor: '#00ff00' },
+                currentStep: step,
+                progress: { done, total }
+            });
+        } else {
+            this.npcPanel.update({ activeQuest: null });
+        }
+    }
+
     _updateQuestIndicator() {
         if (!this.scene.isActive()) return;
         if (!this.questIndicatorText || !this.questIndicatorText.active) return;
@@ -286,7 +356,7 @@ export default class DesktopScene extends Phaser.Scene {
 
             this.questIndicatorText.setText(`⚡ ${q.name}  [${done}/${total}]`);
             if (step) {
-                this.questStepText.setText(`  → ${step.description}  (${step.command} ${step.resolvedArgs || ''})`);
+                this.questStepText.setText(`  → ${step.description}`);
             } else {
                 this.questStepText.setText('  → All steps complete!');
             }
@@ -295,6 +365,7 @@ export default class DesktopScene extends Phaser.Scene {
             this.questStepText.setText('');
         }
 
+        this._updateNPCPanel();
         // Passive income
         const implants = this.economy.implantedTargets;
         if (implants > 0) {

@@ -26,6 +26,12 @@ export default class UpgradeScene extends Phaser.Scene {
 
         this.activeTab = 'hardware'; // 'hardware' | 'security' | 'software'
 
+        // Listen for events to show notifications
+        this.emitter.on('upgrade-purchased', this._onUpgradePurchased, this);
+        this.emitter.on('tool-installed', this._onToolInstalled, this);
+        this.emitter.on('tool-upgraded', this._onToolUpgraded, this);
+        this.emitter.on('tool-uninstalled', this._onToolUninstalled, this);
+
         this._renderTab();
     }
 
@@ -133,7 +139,28 @@ export default class UpgradeScene extends Phaser.Scene {
         this.registry.events.emit('save-game');
     }
 
+    _onUpgradePurchased(data) {
+        this.ui.showNotification(data.feedback, '#00ff00');
+    }
+
+    _onToolInstalled(data) {
+        this.ui.showNotification(`Installed ${data.name}!`, '#00ffc8');
+    }
+
+    _onToolUpgraded(data) {
+        this.ui.showNotification(`Upgraded ${data.name} to v${data.version}`, '#ffff00');
+    }
+
+    _onToolUninstalled(data) {
+        this.ui.showNotification(`Sold ${data.name}`, '#ff8800');
+    }
+
     shutdown() {
+        this.emitter.off('upgrade-purchased', this._onUpgradePurchased, this);
+        this.emitter.off('tool-installed', this._onToolInstalled, this);
+        this.emitter.off('tool-upgraded', this._onToolUpgraded, this);
+        this.emitter.off('tool-uninstalled', this._onToolUninstalled, this);
+
         // Clean up UI elements to prevent leaks
         if (this.ui) {
             this.ui.destroy();

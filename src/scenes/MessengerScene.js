@@ -64,11 +64,15 @@ export default class MessengerScene extends Phaser.Scene {
             const group = groups[npcId];
             const npc = group.npc;
 
+            // Render Avatar (asynchronously logic)
+            this._loadAndDisplayAvatar(npc, leftMargin, y, 40);
+
             // NPC header
-            this.add.text(leftMargin, y, `── ${npc.handle} [${npc.role}] ──`, {
+            this.add.text(leftMargin + 50, y, `── ${npc.handle} [${npc.role}] ──`, {
                 fontFamily: '"Courier New", monospace',
                 fontSize: '14px',
-                color: npc.color
+                color: npc.themeColor || '#00ff00',
+                fontStyle: 'bold'
             });
             y += 24;
 
@@ -80,17 +84,17 @@ export default class MessengerScene extends Phaser.Scene {
                 });
 
                 const prefix = `[${timeStr}] <${npc.handle}> `;
-                this.add.text(leftMargin + 10, y, prefix, {
+                this.add.text(leftMargin + 50, y, prefix, {
                     fontFamily: '"Courier New", monospace',
                     fontSize: '12px',
-                    color: npc.color
+                    color: npc.themeColor || '#00ff00'
                 });
 
-                this.add.text(leftMargin + 10 + prefix.length * 7.2, y, msg.text, {
+                this.add.text(leftMargin + 50 + prefix.length * 7.2, y, msg.text, {
                     fontFamily: '"Courier New", monospace',
                     fontSize: '12px',
                     color: '#cccccc',
-                    wordWrap: { width: maxWidth - prefix.length * 7.2 - 20 }
+                    wordWrap: { width: maxWidth - 50 - prefix.length * 7.2 - 20 }
                 });
 
                 y += 22;
@@ -99,7 +103,7 @@ export default class MessengerScene extends Phaser.Scene {
                 if (y > height - 40) break;
             }
 
-            y += 10;
+            y += 20; // Extra padding between NPCs to account for avatar height if few messages
             if (y > height - 40) break;
         }
 
@@ -114,5 +118,24 @@ export default class MessengerScene extends Phaser.Scene {
 
     shutdown() {
         // No persistent listeners to clean up, but ensures UI objects are released
+    }
+
+    _loadAndDisplayAvatar(npc, x, y, size) {
+        if (!npc.avatarSvg) return;
+
+        const texKey = 'npc_avatar_' + npc.handle;
+        if (this.textures.exists(texKey)) {
+            this.add.image(x, y, texKey).setOrigin(0, 0).setDisplaySize(size, size);
+        } else {
+            const encoded = btoa(unescape(encodeURIComponent(npc.avatarSvg)));
+            const dataUri = 'data:image/svg+xml;base64,' + encoded;
+
+            this.load.svg(texKey, dataUri, { width: 100, height: 100 });
+            this.load.once(`filecomplete-svg-${texKey}`, () => {
+                if (!this.scene) return;
+                this.add.image(x, y, texKey).setOrigin(0, 0).setDisplaySize(size, size);
+            });
+            this.load.start();
+        }
     }
 }

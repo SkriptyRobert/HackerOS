@@ -9,6 +9,7 @@ export const NETWORK_QUESTS = [
         name: 'First Blood',
         category: 'network',
         difficulty: 1,
+        difficulty: 1,
         briefing: 'Welcome to the underground, rookie. A small business left their FTP server wide open. Our intel says the network sits on a 10.0.x.x range. Scan it, find the server, and grab what you can. Easy money.',
         reward: 200,
         xpReward: 25,
@@ -21,7 +22,7 @@ export const NETWORK_QUESTS = [
         steps: [
             { command: 'scan', description: 'Scan the local subnet to discover hosts', validation: 'subnet' },
             { command: 'nmap', description: 'Port-scan the file server to find open services', validation: 'target-ip' },
-            { command: 'connect', description: 'Connect to the vulnerable host', validation: 'target-ip' },
+            { command: 'connect', description: 'Connect to the vulnerable host on the correct port (e.g. connect 10.0.x.x 21)', validation: 'target-ip-port' },
             { command: 'attack', description: 'Exploit the open FTP service', validation: 'any' },
             { command: 'download', argsTemplate: 'loot.zip', description: 'Download the stolen files', validation: 'any' }
         ]
@@ -43,7 +44,7 @@ export const NETWORK_QUESTS = [
         steps: [
             { command: 'scan', description: 'Scan the café network for devices', validation: 'subnet' },
             { command: 'nmap', description: 'Port-scan the POS terminal', validation: 'target-ip' },
-            { command: 'connect', description: 'Connect to the POS system', validation: 'target-ip' },
+            { command: 'connect', description: 'Connect to the POS system on its HTTP port', validation: 'target-ip-port' },
             { command: 'attack', description: 'Exploit the weak HTTP service', validation: 'any' },
             { command: 'download', argsTemplate: 'transactions.db', description: 'Exfiltrate transaction data', validation: 'any' }
         ]
@@ -65,7 +66,7 @@ export const NETWORK_QUESTS = [
         steps: [
             { command: 'scan', description: 'Discover hosts on the office network', validation: 'subnet' },
             { command: 'nmap', description: 'Scan the document server for open ports', validation: 'target-ip' },
-            { command: 'connect', description: 'Connect to the document server', validation: 'target-ip' },
+            { command: 'connect', description: 'Connect to the document server via SMB', validation: 'target-ip-port' },
             { command: 'attack', description: 'Exploit the SMB file share vulnerability', validation: 'any' },
             { command: 'download', argsTemplate: 'case-files.tar', description: 'Download confidential case files', validation: 'any' }
         ]
@@ -88,7 +89,7 @@ export const NETWORK_QUESTS = [
             { command: 'scan', description: 'Scan the data broker\'s subnet', validation: 'subnet' },
             { command: 'lookup', description: 'Look up the vault server hostname', validation: 'any' },
             { command: 'nmap', description: 'Deep scan the vault for services', validation: 'target-ip' },
-            { command: 'connect', description: 'Establish connection to the vault', validation: 'target-ip' },
+            { command: 'connect', description: 'Establish connection to the vault on the database port', validation: 'target-ip-port' },
             { command: 'attack', description: 'Exploit the MySQL service', validation: 'any' },
             { command: 'download', argsTemplate: 'credentials.dump', description: 'Exfiltrate the credential database', validation: 'any' }
         ]
@@ -111,7 +112,7 @@ export const NETWORK_QUESTS = [
             { command: 'scan', description: 'Map the startup\'s network', validation: 'subnet' },
             { command: 'whois', description: 'Investigate suspicious hosts', validation: 'any' },
             { command: 'nmap', description: 'Port-scan the dev server', validation: 'target-ip' },
-            { command: 'connect', description: 'Connect to the development box', validation: 'target-ip' },
+            { command: 'connect', description: 'Connect to the development box on the SSH port', validation: 'target-ip-port' },
             { command: 'attack', description: 'Exploit the weak SSH credentials', validation: 'any' },
             { command: 'download', argsTemplate: 'source-repo.tar.gz', description: 'Clone the source code repository', validation: 'any' }
         ]

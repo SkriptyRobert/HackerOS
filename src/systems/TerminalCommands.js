@@ -79,7 +79,7 @@ export default class TerminalCommands {
 
         this._executeTool({
             label: `Starting Nmap scan on ${args}`,
-            duration: 2000,
+            duration: 4000,
             onComplete: () => {
                 const ports = [{ port: '80', service: 'http' }, { port: '443', service: 'https' }];
                 this.ui.addLine(`[+] Host is up. PORT STATE SERVICE`, '#00ff00');
@@ -90,40 +90,40 @@ export default class TerminalCommands {
         });
     }
 
-    bruteforce(args) { this._runHackingTask('bruteforce', args, 4000, 15, 3); }
+    bruteforce(args) { this._runHackingTask('bruteforce', args, 8000, 15, 5); }
     crack(args) {
         const hash = args?.trim();
         if (!hash) { this.ui.addLine('[USAGE] crack <hash>', '#ff8800'); return; }
         const crackMult = 1 / this.upgradeSystem.getCrackSpeedMultiplier();
         this._executeTool({
             label: `John the Ripper – cracking hash ${hash}`,
-            duration: 5000,
+            duration: 10000,
             multiplier: crackMult,
             onComplete: () => {
                 this.ui.addLine(`[+] Hash cracked: ${hash}:password123`, '#00ff00');
                 this.economy.addCredits(10);
                 this._validateQuest('crack', hash);
             },
-            heat: 2
+            heat: 4
         });
     }
-    sniff() { this._runHackingTask('sniff', '', 3000, 12, 2, 'Wireshark – capturing packets'); }
-    exploit(args) { this._runHackingTask('exploit', args, 5000, 25, 5, 'Metasploit – targeting'); }
-    wifiCrack(args) { this._runHackingTask('wifi-crack', args, 4500, 18, 3, 'Aircrack-ng – cracking'); }
-    sqlInject(args) { this._runHackingTask('sqlinject', args, 4000, 20, 4, 'SQLMap – testing'); }
-    webAudit(args) { this._runHackingTask('webaudit', args, 3500, 15, 3, 'Burp Suite – scanning'); }
+    sniff() { this._runHackingTask('sniff', '', 6000, 12, 3, 'Wireshark – capturing packets'); }
+    exploit(args) { this._runHackingTask('exploit', args, 10000, 25, 8, 'Metasploit – targeting'); }
+    wifiCrack(args) { this._runHackingTask('wifi-crack', args, 9000, 18, 5, 'Aircrack-ng – cracking'); }
+    sqlInject(args) { this._runHackingTask('sqlinject', args, 8000, 20, 6, 'SQLMap – testing'); }
+    webAudit(args) { this._runHackingTask('webaudit', args, 7000, 15, 4, 'Burp Suite – scanning'); }
 
     download(args) {
         if (!args) { this.ui.addLine('[USAGE] download <file>', '#ff8800'); return; }
         this._executeTool({
             label: `Downloading ${args}`,
-            duration: 2500,
+            duration: 5000,
             multiplier: this.upgradeSystem.getFileOpsMultiplier(),
             onComplete: () => {
                 this.ui.addLine(`[+] Download complete. Saved to /loot/`, '#00ff00');
                 this._validateQuest('download', args);
             },
-            heat: 1
+            heat: 2
         });
     }
 
@@ -131,20 +131,20 @@ export default class TerminalCommands {
         if (!args) { this.ui.addLine('[USAGE] upload <file>', '#ff8800'); return; }
         this._executeTool({
             label: `Uploading ${args}`,
-            duration: 2000,
+            duration: 4000,
             multiplier: this.upgradeSystem.getFileOpsMultiplier(),
             onComplete: () => {
                 this.ui.addLine(`[+] Upload complete.`, '#00ff00');
                 this._validateQuest('upload', args);
             },
-            heat: 1
+            heat: 2
         });
     }
 
     implant(args) {
         let t = args || (this.networkSim?.connectedHost?.ip);
         if (!t) { this.ui.addLine('[USAGE] implant <target>', '#ff8800'); return; }
-        this._runHackingTask('implant', t, 4000, 0, 6, 'Deploying rootkit on', () => this.economy.addImplant());
+        this._runHackingTask('implant', t, 8000, 0, 8, 'Deploying rootkit on', () => this.economy.addImplant());
     }
 
     encrypt() {
@@ -268,7 +268,7 @@ export default class TerminalCommands {
         if (Math.random() < total) {
             this.ui.addLine('[!] OPERATION FAILED – insufficient memory buffer', '#ff4444');
             this.ui.addLine(`  RAM → ${Math.round(total * 100)}% fail chance`, '#ff8800');
-            this._addHeat(2);
+            this._addHeat(4);
             if (perf) perf.recordFail();
             return true;
         }

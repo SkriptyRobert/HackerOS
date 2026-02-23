@@ -69,6 +69,8 @@ export default class SystemCommands {
     stats(subcommand) {
         if (subcommand === 'quest') {
             this._statsQuest();
+        } else if (subcommand === 'history') {
+            this._statsHistory();
         } else {
             this.status();
         }
@@ -82,6 +84,28 @@ export default class SystemCommands {
         const text = this.questTracker.getDetailedStatusText();
         const lines = text.split('\n');
         lines.forEach(line => this.ui.addLine(line, '#00ccff'));
+    }
+
+    _statsHistory() {
+        const completedIds = this.questTracker.getCompletedQuests();
+        if (completedIds.length === 0) {
+            this.ui.addLine('[i] No completed quests yet.', '#888888');
+            return;
+        }
+
+        this.ui.addLine(`═══ COMPLETED CONTRACTS (${completedIds.length}) ═══`, '#00aa00');
+        const defs = this.questTracker.getQuestDefinitions();
+
+        // Reverse to show newest first
+        [...completedIds].reverse().forEach(id => {
+            const q = defs.find(d => d.id === id);
+            if (q) {
+                this.ui.addLine(`[✓] ${q.name} (+${q.reward} cr)`, '#00ff00');
+            } else {
+                this.ui.addLine(`[✓] ${id}`, '#00ff00');
+            }
+        });
+        this.ui.addLine('═══════════════════════════════════', '#00aa00');
     }
 
     setApproach(mode) {

@@ -9,6 +9,7 @@ export default class UpgradeUI {
         this.uiElements = [];
         this.tabButtons = [];
         this.buyButtons = [];
+        this.notificationGroup = null;
     }
 
     create() {
@@ -291,5 +292,59 @@ export default class UpgradeUI {
             }, 90, 30);
             this.uiElements.push(installBtn);
         }
+    }
+
+    showNotification(text, color = '#00ff00') {
+        if (this.notificationGroup) {
+            this.notificationGroup.destroy();
+        }
+
+        const container = this.scene.add.container(400, 300);
+        container.setDepth(100);
+        container.setAlpha(0);
+        container.setScale(0.8);
+
+        const bg = this.scene.add.graphics();
+        bg.fillStyle(0x000000, 0.9);
+        bg.fillRoundedRect(-200, -30, 400, 60, 10);
+        bg.lineStyle(2, 0xffffff, 1); // White border for contrast
+        bg.strokeRoundedRect(-200, -30, 400, 60, 10);
+        container.add(bg);
+
+        // Icon
+        const icon = this.scene.add.text(-180, 0, '⚡', { fontSize: '24px' }).setOrigin(0.5);
+        container.add(icon);
+
+        const msgText = this.scene.add.text(0, 0, text, {
+            fontFamily: '"Courier New", Courier, monospace',
+            fontSize: '14px',
+            color: color,
+            align: 'center',
+            wordWrap: { width: 340 }
+        }).setOrigin(0.5);
+        container.add(msgText);
+
+        this.notificationGroup = container;
+
+        // Animate
+        this.scene.tweens.add({
+            targets: container,
+            alpha: 1,
+            scale: 1,
+            y: 300,
+            duration: 300,
+            ease: 'Back.out',
+            onComplete: () => {
+                this.scene.time.delayedCall(2500, () => {
+                    this.scene.tweens.add({
+                        targets: container,
+                        alpha: 0,
+                        y: 250,
+                        duration: 300,
+                        onComplete: () => container.destroy()
+                    });
+                });
+            }
+        });
     }
 }

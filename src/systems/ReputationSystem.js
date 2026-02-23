@@ -45,7 +45,11 @@ export default class ReputationSystem {
         if (this.heat >= 100) {
             this.emitter.emit('heat-bust');
             this.onBust();
-        } else if (this.heat >= 80) {
+        } else if (this.heat >= 90) {
+            this.triggerRaid();
+        } else if (this.heat >= 75) {
+            this.triggerTrace();
+        } else if (this.heat >= 50) {
             this.emitter.emit('heat-warning', this.heat);
         }
     }
@@ -56,11 +60,38 @@ export default class ReputationSystem {
     }
 
     onBust() {
-        // Partial reset on bust
+        // Critical failure state
         this.heat = 30;
-        this.reputation = Math.max(0, this.reputation - 20);
+        this.reputation = Math.max(0, this.reputation - 25);
+        this.xp = Math.max(0, this.xp - 50); // XP Penalty
         this.emitter.emit('heat-changed', this.heat);
         this.emitter.emit('reputation-changed', this.reputation);
+        this.emitter.emit('xp-changed', { xp: this.xp, xpToNext: this.xpToNext, level: this.level });
+
+        this.emitter.emit('world-event', {
+            type: 'FBI_BUST',
+            message: 'CRITICAL FAILURE: System compromised. Assets frozen. Reputation loss.'
+        });
+    }
+
+    triggerRaid() {
+        // 5% chance per tick at high heat
+        if (Math.random() < 0.05) {
+            this.emitter.emit('world-event', {
+                type: 'RAID_IMMINENT',
+                message: 'WARNING: Physical raid detection! Purge logs immediately!'
+            });
+        }
+    }
+
+    triggerTrace() {
+        // 10% chance per tick
+        if (Math.random() < 0.10) {
+            this.emitter.emit('world-event', {
+                type: 'ACTIVE_TRACE',
+                message: 'ALERT: Active trace detected. Disconnect recommended.'
+            });
+        }
     }
 
     checkRandomEvent() {
