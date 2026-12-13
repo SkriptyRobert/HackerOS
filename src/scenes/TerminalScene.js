@@ -293,6 +293,7 @@ export default class TerminalScene extends Phaser.Scene {
 
         this.economy.addCredits(reward.reward);
         this.reputation.addXP(reward.xpReward);
+        if (reward.repReward) this.reputation.addReputation(reward.repReward);
         this.reputation.addHeat(reward.heatGain);
         this._autoSave();
         this._updateNPCPanel();
