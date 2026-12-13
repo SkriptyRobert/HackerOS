@@ -22,7 +22,7 @@ export default class DesktopScene extends Phaser.Scene {
         // Background
         this.cameras.main.setBackgroundColor('#05070a');
         this.cameras.main.fadeIn(400);
-        addBackdrop(this, 'bg_desktop', 0.72);
+        addBackdrop(this, 'bg_desktop', 0.40);
 
         const systems = this.registry.get('systems');
         this.economy = systems.economy;
@@ -41,6 +41,7 @@ export default class DesktopScene extends Phaser.Scene {
         this._createClock();
         this._createQuestIndicator();
         this._createNPCPanel();
+        this.add.text(400, 70, 'WORKSTATION / ONLINE', {fontFamily:'monospace',fontSize:'16px',color:'#b8f5db'}).setOrigin(0.5).setDepth(92);
 
         // Listen for system events
         this.emitter.on('credits-changed', this._updateStatusBar);
@@ -126,7 +127,7 @@ export default class DesktopScene extends Phaser.Scene {
         const { width, height } = this.cameras.main;
         const g = this.add.graphics();
         for (let y = 0; y < height; y += 3) {
-            g.fillStyle(0x000000, 0.12);
+            g.fillStyle(0x000000, 0.035);
             g.fillRect(0, y, width, 1);
         }
         g.setDepth(100);
@@ -202,8 +203,8 @@ export default class DesktopScene extends Phaser.Scene {
     _createIcons() {
         const iconData = [
             { x: 130, y: 200, iconKey: 'icon_terminal', label: 'Terminal', scene: 'TerminalScene' },
-            { x: 310, y: 200, iconKey: 'icon_upgrade', label: 'Upgrades', scene: 'UpgradeScene' },
-            { x: 490, y: 200, iconKey: 'icon_mission', label: 'Contracts', scene: 'MissionScene' },
+            { x: 310, y: 200, iconKey: 'icon_upgrade', label: 'TechForge', scene: 'UpgradeScene' },
+            { x: 490, y: 200, iconKey: 'icon_mission', label: 'ShadowLink', scene: 'MissionScene' },
             { x: 670, y: 200, iconKey: 'icon_messenger', label: 'Messenger', scene: 'MessengerScene' },
             { x: 220, y: 370, iconKey: 'icon_market', label: 'Dark Market', scene: 'MarketScene' },
             { x: 400, y: 370, iconKey: 'icon_loot', label: 'Loot Stash', scene: 'MarketScene' },
@@ -254,14 +255,15 @@ export default class DesktopScene extends Phaser.Scene {
         box.strokeRect(-40, -40, 80, 80);
         container.add(box);
 
-        const iconImg = this.add.image(0, -8, iconKey);
-        iconImg.setDisplaySize(52, 52);
+        const symbols = {icon_terminal: '>_', icon_upgrade: 'PC', icon_mission: 'WEB', icon_messenger: 'MAIL'};
+        const iconImg = symbols[iconKey] ? this.add.text(0, -8, symbols[iconKey], {fontFamily:'monospace',fontSize:'22px',color:'#65e4af'}).setOrigin(0.5) : this.add.image(0, -8, iconKey);
+        if (!symbols[iconKey]) iconImg.setDisplaySize(52, 52);
         container.add(iconImg);
 
         const labelText = this.add.text(0, 55, label, {
             fontFamily: '"Courier New", Courier, monospace',
             fontSize: '12px',
-            color: '#00aa00',
+            color: '#a0efc9',
             align: 'center'
         }).setOrigin(0.5);
         container.add(labelText);
@@ -275,7 +277,7 @@ export default class DesktopScene extends Phaser.Scene {
             box.fillRect(-40, -40, 80, 80);
             box.lineStyle(2, 0x33ff33, 1);
             box.strokeRect(-40, -40, 80, 80);
-            iconImg.setDisplaySize(58, 58);
+            if (!symbols[iconKey]) iconImg.setDisplaySize(58, 58);
             labelText.setColor('#33ff33');
         });
 
@@ -285,8 +287,8 @@ export default class DesktopScene extends Phaser.Scene {
             box.fillRect(-40, -40, 80, 80);
             box.lineStyle(2, 0x00ff00, 0.6);
             box.strokeRect(-40, -40, 80, 80);
-            iconImg.setDisplaySize(52, 52);
-            labelText.setColor('#00aa00');
+            if (!symbols[iconKey]) iconImg.setDisplaySize(52, 52);
+            labelText.setColor('#a0efc9');
         });
 
         hitZone.on('pointerdown', () => {
@@ -448,7 +450,7 @@ export default class DesktopScene extends Phaser.Scene {
         this.clockText = this.add.text(720, 7, '', {
             fontFamily: '"Courier New", Courier, monospace',
             fontSize: '13px',
-            color: '#00aa00'
+            color: '#a0efc9'
         }).setDepth(91);
 
         this.time.addEvent({
