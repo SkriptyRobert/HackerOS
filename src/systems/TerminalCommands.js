@@ -104,17 +104,16 @@ export default class TerminalCommands {
             multiplier: crackMult,
             onComplete: () => {
                 this.ui.addLine(`[+] Hash cracked: ${hash}:password123`, '#00ff00');
-                this.economy.addCredits(10);
                 this._validateQuest('crack', hash);
             },
             heat: 4
         });
     }
-    sniff() { this._runHackingTask('sniff', '', 6000, 12, 3, 'Wireshark – capturing packets'); }
-    exploit(args) { this._runHackingTask('exploit', args, 10000, 25, 8, 'Metasploit – targeting'); }
-    wifiCrack(args) { this._runHackingTask('wifi-crack', args, 9000, 18, 5, 'Aircrack-ng – cracking'); }
-    sqlInject(args) { this._runHackingTask('sqlinject', args, 8000, 20, 6, 'SQLMap – testing'); }
-    webAudit(args) { this._runHackingTask('webaudit', args, 7000, 15, 4, 'Burp Suite – scanning'); }
+    sniff() { this._runHackingTask('sniff', '', 6000, 0, 3, 'Wireshark – capturing packets'); }
+    exploit(args) { this._runHackingTask('exploit', args, 10000, 0, 8, 'Metasploit – targeting'); }
+    wifiCrack(args) { this._runHackingTask('wifi-crack', args, 9000, 0, 5, 'Aircrack-ng – cracking'); }
+    sqlInject(args) { this._runHackingTask('sqlinject', args, 8000, 0, 6, 'SQLMap – testing'); }
+    webAudit(args) { this._runHackingTask('webaudit', args, 7000, 0, 4, 'Burp Suite – scanning'); }
 
     download(args) {
         if (!args) { this.ui.addLine('[USAGE] download <file>', '#ff8800'); return; }
@@ -163,9 +162,35 @@ export default class TerminalCommands {
     }
 
     implant(args) {
-        let t = args || (this.networkSim?.connectedHost?.ip);
-        if (!t) { this.ui.addLine('[USAGE] implant <target>', '#ff8800'); return; }
-        this._runHackingTask('implant', t, 8000, 0, 8, 'Deploying rootkit on', () => this.economy.addImplant());
+        const host = this.networkSim?.connectedHost;
+        const target = (args || host?.ip || '').trim();
+        if (!this._checkTool('implant')) return;
+        if (!host || !this.networkSim.getConnectedHostInfo()) {
+            this.ui.addLine('[!] Implant requires an active simulated host session.', '#ff4444');
+            return;
+        }
+        if (target !== host.ip) {
+            this.ui.addLine('[!] Implant target must match the connected host.', '#ff4444');
+            return;
+        }
+        if ((host.accessLevel || 0) < 2) {
+            this.ui.addLine('[!] Root access is required to deploy this in-game implant.', '#ff4444');
+            return;
+        }
+        if (this.economy.hasImplant(host.ip)) {
+            this.ui.addLine('[i] This host is already registered in your botnet.', '#ffcc00');
+            return;
+        }
+        if (!this.economy.canAddImplant(host.ip)) {
+            this.ui.addLine('[!] Botnet capacity reached.', '#ff4444');
+            return;
+        }
+        this._runHackingTask('implant', target, 8000, 0, 8, 'Deploying simulated implant on', () => {
+            if (this.economy.addImplant(host.ip)) {
+                this.ui.addLine('[+] Unique simulated host added to botnet.', '#00ff00');
+                this.scene._autoSave();
+            }
+        });
     }
 
     encrypt() {
