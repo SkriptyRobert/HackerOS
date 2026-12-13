@@ -80,7 +80,7 @@ export default class DefenseSystem {
                 probability: 0.25,
                 creditLoss: () => 0, // Handled specially – 50% of all credits
                 heatGain: 0,         // Resets heat entirely
-                responseTime: 0,     // Cannot be avoided
+                responseTime: 10000, // Resolve on the next threat tick; this threat has no counter-command
                 counterCommands: [],
                 counterUpgrade: null,
                 autoBlockMessage: null,
