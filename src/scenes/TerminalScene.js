@@ -285,16 +285,24 @@ export default class TerminalScene extends Phaser.Scene {
     }
 
     _showQuestComplete(reward) {
+        const performance = this.systems.performanceTracker;
+        const grade = performance.calculateGrade(reward.difficulty || 1);
+        const approach = performance.getApproachMultipliers();
+        const finalCredits = Math.floor(reward.reward * grade.multiplier * approach.rewardMult);
+
         this.terminal.addLine('═══════════════════════════════════', '#00ff00');
         this.terminal.addLine('  ✓ QUEST COMPLETE!', '#00ff00');
         this.terminal.addLine(`  ${reward.questName}`, '#00ccff');
-        this.terminal.addLine(`  +${reward.reward} credits`, '#00ff00');
+        this.terminal.addLine(`  GRADE: ${grade.grade} – ${grade.label}`, '#ffff00');
+        this.terminal.addLine(`  +${finalCredits} credits (base ${reward.reward})`, '#00ff00');
+        this.terminal.addLine(`  +${reward.xpReward} XP  |  +${reward.repReward || 0} reputation`, '#00ccff');
         this.terminal.addLine('═══════════════════════════════════', '#00ff00');
 
-        this.economy.addCredits(reward.reward);
+        this.economy.addCredits(finalCredits);
         this.reputation.addXP(reward.xpReward);
         if (reward.repReward) this.reputation.addReputation(reward.repReward);
         this.reputation.addHeat(reward.heatGain);
+        performance.reset();
         this._autoSave();
         this._updateNPCPanel();
     }
