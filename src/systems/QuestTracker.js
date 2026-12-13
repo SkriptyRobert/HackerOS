@@ -14,6 +14,7 @@ export default class QuestTracker {
         this.failedAttempts = {};
         this.networkSim = null;          // Set externally from main.js systems
         this.totalQuestsCompleted = 0;   // For tutorial hint system
+        this.repeatableStats = {};
     }
 
     getQuestDefinitions() {
@@ -73,7 +74,7 @@ export default class QuestTracker {
         if (!questDef) return false;
 
         // Generate random targets
-        this.targets = questDef.generateTargets();
+        this.targets = typeof questDef.generateTargets === 'function' ? questDef.generateTargets() : {};
 
         // Deep copy quest and substitute target placeholders into step args
         this.activeQuest = JSON.parse(JSON.stringify(questDef));
@@ -159,6 +160,14 @@ export default class QuestTracker {
                 questCompleted: false,
                 message: `Wrong command. Current objective: ${currentStep.description}${hint}`
             };
+        }
+
+        // File transfer objectives must match the exact contract filename.
+        const normalizedArgs = args ? args.replace(/\\s+/g, ' ').trim() : '';
+        const expectedFile = currentStep.resolvedArgs ? currentStep.resolvedArgs.trim() : '';
+        if (['download', 'upload'].includes(command) && expectedFile && normalizedArgs !== expectedFile) {
+            return { valid: false, stepCompleted: false, questCompleted: false,
+                message: `Wrong file. This contract requires: ${expectedFile}` };
         }
 
         // Flexible validation based on step validation type
@@ -300,14 +309,24 @@ export default class QuestTracker {
 
         this.totalQuestsCompleted++;
 
+        let rewardMultiplier = 1;
+        if (quest.repeatable) {
+            const today = new Date().toISOString().slice(0, 10);
+            const previous = this.repeatableStats[quest.id];
+            const count = previous?.day === today ? previous.count : 0;
+            rewardMultiplier = count < 3 ? 1 : count < 6 ? 0.5 : count < 10 ? 0.25 : 0.1;
+            this.repeatableStats[quest.id] = { day: today, count: count + 1 };
+        }
+        const scaled = value => Math.max(0, Math.floor((Number(value) || 0) * rewardMultiplier));
         const result = {
             questId: quest.id,
             questName: quest.name,
-            reward: quest.reward,
-            xpReward: quest.xpReward,
-            repReward: quest.repReward,
-            heatGain: Math.floor(quest.detectionRisk * 0.6),
-            category: quest.category
+            reward: scaled(quest.reward),
+            xpReward: scaled(quest.xpReward),
+            repReward: scaled(quest.repReward),
+            heatGain: Math.floor((quest.detectionRisk || 0) * 0.6),
+            category: quest.category,
+            rewardMultiplier
         };
 
         // Clean up network simulation
@@ -367,7 +386,8 @@ export default class QuestTracker {
             targets: this.targets,
             completedQuests: this.completedQuests,
             failedAttempts: this.failedAttempts,
-            totalQuestsCompleted: this.totalQuestsCompleted
+            totalQuestsCompleted: this.totalQuestsCompleted,
+            repeatableStats: this.repeatableStats
         };
     }
 
@@ -379,6 +399,7 @@ export default class QuestTracker {
             this.completedQuests = data.completedQuests || [];
             this.failedAttempts = data.failedAttempts || {};
             this.totalQuestsCompleted = data.totalQuestsCompleted || 0;
+            this.repeatableStats = data.repeatableStats && typeof data.repeatableStats === 'object' ? data.repeatableStats : {};
         }
     }
 }
