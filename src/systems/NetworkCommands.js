@@ -118,7 +118,8 @@ export default class NetworkCommands {
                         const port = `${p.port}/tcp`.padEnd(10);
                         const state = p.state.padEnd(8);
                         const service = p.service.padEnd(17);
-                        this.ui.addLine(`    ${port}${state}${service}${p.version}`, '#00ff00');
+                        const vulnTag = p.vulnerable && p.exploit ? `  [${p.exploit.id}]` : '';
+                        this.ui.addLine(`    ${port}${state}${service}${p.version}${vulnTag}`, p.vulnerable ? '#ffcc00' : '#00ff00');
                     });
 
                     this.ui.addLine('', '#000000');
@@ -305,13 +306,20 @@ export default class NetworkCommands {
             }
 
             if (targetPort.vulnerable) {
+                const exploit = targetPort.exploit;
+                const access = exploit && exploit.access === 'root' ? 2 : 1;
+                this.networkSim.grantAccess(access);
                 this.ui.addLine('', '#000000');
-                this.ui.addLine(`[+] ═══ EXPLOIT SUCCESSFUL ═══`, '#00ff00');
+                this.ui.addLine(`[+] === EXPLOIT SUCCESSFUL ===`, '#00ff00');
+                if (exploit) {
+                    this.ui.addLine(`[+] Module: ${exploit.id}  ${exploit.name}`, '#00ccff');
+                }
                 this.ui.addLine(`[+] Service: ${targetPort.service} (port ${targetPort.port})`, '#00ff00');
                 this.ui.addLine(`[+] Host: ${host.hostname} (${host.ip})`, '#00ff00');
-                this.ui.addLine(`[+] Access: ROOT`, '#00ff00');
+                this.ui.addLine(`[+] Access: ${access >= 2 ? 'ROOT SHELL' : 'USER SHELL'}`, '#00ff00');
+                this.ui.addLine('[*] ls / cat / download / hashdump are live.', '#888888');
                 this.ui.addLine('', '#000000');
-                this._addHeat(8);
+                this._addHeat(exploit ? exploit.heat : 8);
                 this._validateQuest('attack', `${targetPort.port} ${targetPort.service}`);
             } else {
                 this.ui.addLine(`[!] Attack failed. ${targetPort.service} on port ${targetPort.port} is patched.`, '#ff8800');
@@ -331,13 +339,16 @@ export default class NetworkCommands {
      */
     disconnect() {
         if (!this.networkSim.connectedHost) {
-            this.ui.addLine('[!] Not connected to any host.', '#ff4444');
+            this.reputation.coolHeat(8);
+            this.ui.addLine('[OK] Dropped idle link. Heat cooled.', '#00ffff');
             return;
         }
         const host = this.networkSim.connectedHost;
         this.networkSim.connectedHost = null;
+        this.networkSim.connectedPort = null;
+        this.reputation.coolHeat(10);
         this.ui.addLine(`[+] Disconnected from ${host.hostname} (${host.ip})`, '#00ff00');
-        this.ui.addLine('[*] Connection terminated cleanly.', '#888888');
+        this.ui.addLine('[*] Session closed. Heat cooled.', '#888888');
         this._validateQuest('disconnect', '');
     }
 

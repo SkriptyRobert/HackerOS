@@ -1,0 +1,12 @@
+{
+  "name": "hackeros-v3",
+  "version": "1.0.0",
+  "description": "HackerOS Game",
+  "main": "index.html",
+  "scripts": {
+    "dev": "live-server --port=8080 --no-browser"
+  },
+  "devDependencies": {
+    "live-server": "^1.2.2"
+  }
+}

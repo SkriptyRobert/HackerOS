@@ -1,5 +1,5 @@
-
 import NPCPanel from '../ui/NPCPanel.js';
+import { addBackdrop } from '../ui/SceneBackdrop.js';
 
 /**
  * DesktopScene v2 – main hub with icons, quest indicator, threat alerts,
@@ -20,8 +20,9 @@ export default class DesktopScene extends Phaser.Scene {
 
     create() {
         // Background
-        this.cameras.main.setBackgroundColor('#0a0a0a');
+        this.cameras.main.setBackgroundColor('#05070a');
         this.cameras.main.fadeIn(400);
+        addBackdrop(this, 'bg_desktop', 0.72);
 
         const systems = this.registry.get('systems');
         this.economy = systems.economy;
@@ -31,6 +32,7 @@ export default class DesktopScene extends Phaser.Scene {
         this.defenseSystem = systems.defense;
         this.toolSystem = systems.tools;
         this.npcSystem = systems.npcSystem;
+        this.loot = systems.loot;
         this.emitter = systems.emitter;
 
         this._createScanlines();
@@ -121,10 +123,11 @@ export default class DesktopScene extends Phaser.Scene {
     }
 
     _createScanlines() {
+        const { width, height } = this.cameras.main;
         const g = this.add.graphics();
-        for (let y = 0; y < 600; y += 3) {
-            g.fillStyle(0x000000, 0.15);
-            g.fillRect(0, y, 800, 1);
+        for (let y = 0; y < height; y += 3) {
+            g.fillStyle(0x000000, 0.12);
+            g.fillRect(0, y, width, 1);
         }
         g.setDepth(100);
     }
@@ -142,6 +145,16 @@ export default class DesktopScene extends Phaser.Scene {
             fontSize: '13px',
             color: '#00ff00'
         }).setDepth(91);
+
+        // XP Progress Bar Background
+        this.xpBarBg = this.add.graphics().setDepth(91);
+        this.xpBarBg.fillStyle(0x003300, 0.5);
+        this.xpBarBg.fillRect(580, 10, 120, 12);
+        this.xpBarBg.lineStyle(1, 0x00ff00, 0.3);
+        this.xpBarBg.strokeRect(580, 10, 120, 12);
+
+        // XP Progress Bar Fill
+        this.xpBarFill = this.add.graphics().setDepth(92);
     }
 
     _updateStatusBar() {
@@ -156,27 +169,62 @@ export default class DesktopScene extends Phaser.Scene {
         const xpNext = this.reputation.xpToNext;
 
         this.statusText.setText(
-            `💰 ${credits}  ⭐ Rep: ${rep}  🔥 Heat: ${heat}%  📊 Lvl ${level} (${xp}/${xpNext} XP)`
+            `💰 ${credits}  ⭐ Rep: ${rep}  🔥 Heat: ${heat}%  📊 Lvl ${level}`
         );
+
+        // Update XP Bar Graphics
+        this.xpBarFill.clear();
+        const progress = Math.min(1, xp / xpNext);
+        if (progress > 0) {
+            this.xpBarFill.fillStyle(0x00ccff, 0.8);
+            this.xpBarFill.fillRect(581, 11, Math.floor(118 * progress), 10);
+
+            // Subtle glow effect
+            this.xpBarFill.fillStyle(0x00ffff, 0.3);
+            this.xpBarFill.fillRect(581 + Math.floor(118 * progress) - 2, 11, 2, 10);
+        }
 
         // Update quest indicator color/text
         this._updateQuestIndicator();
+        this._updateLootBadge();
+    }
+
+    _updateLootBadge() {
+        if (!this.lootBadge || !this.loot) return;
+        const n = this.loot.getCount();
+        if (n > 0) {
+            this.lootBadge.setText(` ${n} `).setVisible(true);
+        } else {
+            this.lootBadge.setVisible(false);
+        }
     }
 
     _createIcons() {
         const iconData = [
-            { x: 130, y: 280, iconKey: 'icon_terminal', label: 'Terminal', scene: 'TerminalScene' },
-            { x: 310, y: 280, iconKey: 'icon_upgrade', label: 'Upgrades', scene: 'UpgradeScene' },
-            { x: 490, y: 280, iconKey: 'icon_mission', label: 'DarkNet\nContracts', scene: 'MissionScene' },
-            { x: 670, y: 280, iconKey: 'icon_messenger', label: 'Messenger', scene: 'MessengerScene' },
+            { x: 130, y: 200, iconKey: 'icon_terminal', label: 'Terminal', scene: 'TerminalScene' },
+            { x: 310, y: 200, iconKey: 'icon_upgrade', label: 'Upgrades', scene: 'UpgradeScene' },
+            { x: 490, y: 200, iconKey: 'icon_mission', label: 'Contracts', scene: 'MissionScene' },
+            { x: 670, y: 200, iconKey: 'icon_messenger', label: 'Messenger', scene: 'MessengerScene' },
+            { x: 220, y: 370, iconKey: 'icon_market', label: 'Dark Market', scene: 'MarketScene' },
+            { x: 400, y: 370, iconKey: 'icon_loot', label: 'Loot Stash', scene: 'MarketScene' },
+            { x: 580, y: 370, iconKey: 'icon_netmap', label: 'Net Probe', scene: 'TerminalScene', autoProbe: true },
         ];
 
         iconData.forEach(data => {
-            this._createIcon(data.x, data.y, data.iconKey, data.label, data.scene);
+            this._createIcon(data.x, data.y, data.iconKey, data.label, data.scene, data.autoProbe);
         });
 
         // Messenger notification badge
-        this.messengerBadge = this.add.text(710, 240, '', {
+        this.lootBadge = this.add.text(440, 330, '', {
+            fontFamily: '"Courier New", monospace',
+            fontSize: '12px',
+            color: '#111111',
+            backgroundColor: '#ffcc00',
+            padding: { x: 4, y: 2 }
+        }).setDepth(50).setVisible(false);
+        this._updateLootBadge();
+
+        this.messengerBadge = this.add.text(710, 160, '', {
             fontFamily: '"Courier New", monospace',
             fontSize: '12px',
             color: '#ffffff',
@@ -184,9 +232,19 @@ export default class DesktopScene extends Phaser.Scene {
             padding: { x: 4, y: 2 }
         }).setDepth(50).setVisible(false);
         this._updateMessengerBadge();
+
+        // Contracts notification badge
+        this.contractsBadge = this.add.text(530, 160, '', {
+            fontFamily: '"Courier New", monospace',
+            fontSize: '12px',
+            color: '#ffffff',
+            backgroundColor: '#ff8800',
+            padding: { x: 4, y: 2 }
+        }).setDepth(50).setVisible(false);
+        this._updateContractsBadge();
     }
 
-    _createIcon(x, y, iconKey, label, sceneKey) {
+    _createIcon(x, y, iconKey, label, sceneKey, autoProbe = false) {
         const container = this.add.container(x, y);
 
         const box = this.add.graphics();
@@ -196,8 +254,8 @@ export default class DesktopScene extends Phaser.Scene {
         box.strokeRect(-40, -40, 80, 80);
         container.add(box);
 
-        const iconImg = this.add.image(0, -10, iconKey);
-        iconImg.setScale(0.8);
+        const iconImg = this.add.image(0, -8, iconKey);
+        iconImg.setDisplaySize(52, 52);
         container.add(iconImg);
 
         const labelText = this.add.text(0, 55, label, {
@@ -217,7 +275,7 @@ export default class DesktopScene extends Phaser.Scene {
             box.fillRect(-40, -40, 80, 80);
             box.lineStyle(2, 0x33ff33, 1);
             box.strokeRect(-40, -40, 80, 80);
-            iconImg.setScale(0.9);
+            iconImg.setDisplaySize(58, 58);
             labelText.setColor('#33ff33');
         });
 
@@ -227,11 +285,12 @@ export default class DesktopScene extends Phaser.Scene {
             box.fillRect(-40, -40, 80, 80);
             box.lineStyle(2, 0x00ff00, 0.6);
             box.strokeRect(-40, -40, 80, 80);
-            iconImg.setScale(0.8);
+            iconImg.setDisplaySize(52, 52);
             labelText.setColor('#00aa00');
         });
 
         hitZone.on('pointerdown', () => {
+            if (autoProbe) this.registry.set('autoProbe', true);
             this.scene.start(sceneKey);
         });
     }
@@ -454,6 +513,23 @@ export default class DesktopScene extends Phaser.Scene {
             this.messengerBadge.setText(` ${count} `).setVisible(true);
         } else {
             this.messengerBadge.setVisible(false);
+        }
+    }
+
+    _updateContractsBadge() {
+        if (!this.contractsBadge || !this.questTracker) return;
+        if (this.questTracker.hasActiveQuest()) {
+            this.contractsBadge.setVisible(false);
+            return;
+        }
+        const level = this.reputation.getLevel();
+        const available = this.questTracker.getAvailableQuests(level);
+        const completed = this.questTracker.getCompletedQuests();
+        const newQuests = available.filter(q => !completed.includes(q.id)).length;
+        if (newQuests > 0) {
+            this.contractsBadge.setText(` ${newQuests} `).setVisible(true);
+        } else {
+            this.contractsBadge.setVisible(false);
         }
     }
 

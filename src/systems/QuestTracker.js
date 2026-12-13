@@ -206,7 +206,9 @@ export default class QuestTracker {
             case 'target-ip':
                 // Must match the target IP from network simulation
                 if (this.networkSim && this.networkSim.activeNetwork) {
-                    argsValid = providedArgs === this.networkSim.activeNetwork.targetHost.ip;
+                    // Extract just the IP part (first word) to handle "connect <ip> <port>"
+                    const providedIp = providedArgs.split(' ')[0];
+                    argsValid = providedIp === this.networkSim.activeNetwork.targetHost.ip;
                     if (!argsValid) {
                         return {
                             valid: false, stepCompleted: false, questCompleted: false,

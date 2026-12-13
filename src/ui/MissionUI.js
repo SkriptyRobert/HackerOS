@@ -1,4 +1,5 @@
-import Button from '../ui/Button.js';
+import Button from './Button.js';
+import { addBackdrop } from './SceneBackdrop.js';
 
 /**
  * Handles all UI rendering for the Mission (Contracts) Scene.
@@ -10,8 +11,9 @@ export default class MissionUI {
     }
 
     create() {
+        addBackdrop(this.scene, 'bg_mission', 0.55);
         this.bg = this.scene.add.graphics();
-        this.bg.fillStyle(0x050505, 0.98);
+        this.bg.fillStyle(0x050505, 0.88);
         this.bg.fillRect(10, 10, 780, 580);
         this.bg.lineStyle(2, 0x00ff00, 0.6);
         this.bg.strokeRect(10, 10, 780, 580);
@@ -283,9 +285,9 @@ export default class MissionUI {
 
         const targetBg = this.scene.add.graphics();
         targetBg.fillStyle(0x001100, 0.6);
-        targetBg.fillRect(40, 95, 720, 50);
+        targetBg.fillRect(40, 95, 720, 60);
         targetBg.lineStyle(1, 0x00ff00, 0.3);
-        targetBg.strokeRect(40, 95, 720, 50);
+        targetBg.strokeRect(40, 95, 720, 60);
         this.uiElements.push(targetBg);
 
         const targetTitle = this.scene.add.text(50, 100, 'TARGET INFORMATION:', {
@@ -293,14 +295,16 @@ export default class MissionUI {
         });
         this.uiElements.push(targetTitle);
 
-        let targetInfo = '';
+        let col = 0;
         for (const [key, value] of Object.entries(targets)) {
-            targetInfo += `  ${key}: ${value}    `;
+            const xPos = 50 + (col % 3) * 230;
+            const yPos = 116 + Math.floor(col / 3) * 18;
+            const targetData = this.scene.add.text(xPos, yPos, `${key}: \n${value}`, {
+                fontFamily: '"Courier New", Courier, monospace', fontSize: '12px', color: '#00ff00'
+            });
+            this.uiElements.push(targetData);
+            col++;
         }
-        const targetData = this.scene.add.text(50, 118, targetInfo, {
-            fontFamily: '"Courier New", Courier, monospace', fontSize: '13px', color: '#00ff00'
-        });
-        this.uiElements.push(targetData);
 
         const objTitle = this.scene.add.text(50, 160, '═══ OBJECTIVES ═══', {
             fontFamily: '"Courier New", Courier, monospace', fontSize: '13px', color: '#00aa00'

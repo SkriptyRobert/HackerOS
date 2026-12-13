@@ -175,6 +175,7 @@ export const NPC_DATA = {
  * Map quest categories to NPC handles for auto-assignment.
  */
 export const QUEST_NPC_MAP = {
+    'sidejob': 'z3r0c00l',
     'network': 'z3r0c00l',
     'web': 'ph4ntom',
     'database': 'ph4ntom',

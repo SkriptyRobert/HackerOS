@@ -1,4 +1,5 @@
 import { SUBNET_TEMPLATES, PORT_SERVICES } from '../data/subnets.js';
+import { pickExploitForService } from '../data/exploits.js';
 
 /**
  * NetworkSimulator – generates fictional network environments for detective-style quests.
@@ -11,6 +12,8 @@ export default class NetworkSimulator {
         this.connectedPort = null;  // Specific port the player is connected to
         this.scannedHosts = [];     // IPs the player has discovered via scan
         this.nmappedHosts = {};     // IP -> port scan results
+        this.freelanceMode = false;
+        this.dumpedHashes = [];
     }
 
     /**
@@ -61,7 +64,7 @@ export default class NetworkSimulator {
 
             // Generate ports for this host
             const portCount = this._randomBetween(2, 5);
-            const availablePorts = [...template.commonPorts].sort(() => Math.random() - 0.5);
+            const availablePorts = [...new Set(template.commonPorts)].sort(() => Math.random() - 0.5);
             const hostPorts = availablePorts.slice(0, portCount).map(port => {
                 const portInfo = PORT_SERVICES[port];
                 const version = portInfo.version[Math.floor(Math.random() * portInfo.version.length)];
@@ -69,7 +72,8 @@ export default class NetworkSimulator {
                     port,
                     service: portInfo.service,
                     version,
-                    vulnerable: false // Will be set for the target host
+                    vulnerable: false,
+                    exploit: null
                 };
             }).sort((a, b) => a.port - b.port);
 
@@ -79,7 +83,9 @@ export default class NetworkSimulator {
                 ports: hostPorts,
                 os: this._randomOS(environment),
                 isTarget: false,
-                isHoneypot: false
+                isHoneypot: false,
+                accessLevel: 0,
+                files: []
             });
         }
 
@@ -95,25 +101,39 @@ export default class NetworkSimulator {
 
         // Ensure the hinted vulnerable port/service exists on the target
         if (targetHint.vulnPort) {
-            let existingPort = targetHost.ports.find(p => p.port === targetHint.vulnPort);
+            const hintPortNum = parseInt(targetHint.vulnPort, 10);
+            let existingPort = targetHost.ports.find(p => parseInt(p.port, 10) === hintPortNum);
             if (!existingPort) {
                 // Add the hinted port if it doesn't exist
-                const portInfo = PORT_SERVICES[targetHint.vulnPort];
+                const portInfo = PORT_SERVICES[targetHint.vulnPort] || PORT_SERVICES[hintPortNum.toString()];
                 existingPort = {
-                    port: targetHint.vulnPort,
+                    port: hintPortNum,
                     service: targetHint.vulnService || (portInfo ? portInfo.service : 'unknown'),
                     version: portInfo ? portInfo.version[Math.floor(Math.random() * portInfo.version.length)] : '1.0',
-                    vulnerable: true
+                    vulnerable: true,
+                    exploit: null
                 };
                 targetHost.ports.push(existingPort);
-                targetHost.ports.sort((a, b) => a.port - b.port);
             } else {
                 existingPort.vulnerable = true;
                 if (targetHint.vulnService) existingPort.service = targetHint.vulnService;
+                existingPort.exploit = pickExploitForService(existingPort.service);
             }
+
+            // Deduplicate ports by port number (keep vulnerable/hint entry)
+            const seen = new Map();
+            for (const p of targetHost.ports) {
+                const key = parseInt(p.port, 10);
+                p.port = key; // normalize to number
+                if (!seen.has(key) || p.vulnerable) {
+                    seen.set(key, p);
+                }
+            }
+            targetHost.ports = [...seen.values()].sort((a, b) => a.port - b.port);
         } else if (targetHost.ports.length > 0) {
-            // Mark a random port as vulnerable if no hint
-            targetHost.ports[Math.floor(Math.random() * targetHost.ports.length)].vulnerable = true;
+            const vuln = targetHost.ports[Math.floor(Math.random() * targetHost.ports.length)];
+            vuln.vulnerable = true;
+            vuln.exploit = pickExploitForService(vuln.service);
         }
 
         // Optionally add a honeypot (difficulty 3+)
@@ -145,8 +165,18 @@ export default class NetworkSimulator {
 
         this.scannedHosts = [];
         this.nmappedHosts = {};
-        this.connectedHost = null;
+            this.connectedHost = null;
         this.connectedPort = null;
+        this.dumpedHashes = [];
+
+        hosts.forEach(h => {
+            h.files = this._generateFiles(h, environment, template.difficulty);
+            h.ports.forEach(p => {
+                if (p.vulnerable && !p.exploit) {
+                    p.exploit = pickExploitForService(p.service);
+                }
+            });
+        });
 
         return this.activeNetwork;
     }
@@ -204,7 +234,9 @@ export default class NetworkSimulator {
                 port: p.port,
                 service: p.service,
                 version: p.version,
-                state: 'open'
+                state: 'open',
+                vulnerable: !!p.vulnerable,
+                exploit: p.exploit
             })),
             isHoneypot: host.isHoneypot
         };
@@ -241,7 +273,8 @@ export default class NetworkSimulator {
             port: this.connectedPort.port,
             service: this.connectedPort.service,
             isTarget: host.isTarget,
-            isHoneypot: host.isHoneypot
+            isHoneypot: host.isHoneypot,
+            accessLevel: host.accessLevel || 0
         };
     }
 
@@ -357,12 +390,148 @@ export default class NetworkSimulator {
     /**
      * Reset state (when quest ends).
      */
+    grantAccess(level) {
+        if (!this.connectedHost) return 0;
+        const next = Math.max(this.connectedHost.accessLevel || 0, level);
+        this.connectedHost.accessLevel = next;
+        return next;
+    }
+
+    findFile(query) {
+        if (!this.connectedHost || !this.connectedHost.files) return null;
+        const q = String(query).toLowerCase();
+        return this.connectedHost.files.find(f =>
+            f.path.toLowerCase() === q ||
+            f.name.toLowerCase() === q ||
+            f.path.toLowerCase().endsWith('/' + q)
+        ) || null;
+    }
+
+    dumpHashes() {
+        if (!this.connectedHost) return [];
+        const users = ['root', 'admin', 'svc_backup'];
+        this.dumpedHashes = users.map(user => ({
+            user,
+            hash: `hkos$${user}$${this.connectedHost.ip.replace(/\./g, '')}`
+        }));
+        return this.dumpedHashes;
+    }
+
+    listExploits(ip) {
+        if (!this.activeNetwork) return { success: false, message: 'No active network.' };
+        const host = this.activeNetwork.hosts.find(h => h.ip === ip);
+        if (!host) return { success: false, message: `Host ${ip} not found.` };
+        if (!this.nmappedHosts[ip]) {
+            return { success: false, message: `Host ${ip} unknown. nmap it first.` };
+        }
+        const exploits = host.ports.filter(p => p.exploit).map(p => ({
+            ...p.exploit,
+            port: p.port
+        }));
+        if (exploits.length === 0) {
+            const vuln = host.ports.find(p => p.vulnerable);
+            if (vuln) {
+                vuln.exploit = pickExploitForService(vuln.service);
+                exploits.push({ ...vuln.exploit, port: vuln.port });
+            }
+        }
+        return { success: true, hostname: host.hostname, exploits };
+    }
+
+    getNetMap() {
+        if (!this.activeNetwork) return null;
+        return {
+            cidr: this.activeNetwork.subnetCIDR,
+            environment: this.activeNetwork.environment,
+            hasIDS: this.hasIDS(),
+            hasTrace: this.hasTrace(),
+            encrypted: this.isEncrypted(),
+            hosts: this.activeNetwork.hosts.map(h => {
+                const discovered = this.scannedHosts.some(s => s.ip === h.ip);
+                const scanned = !!this.nmappedHosts[h.ip];
+                return {
+                    ip: h.ip,
+                    hostname: discovered ? h.hostname : '???',
+                    discovered,
+                    scanned,
+                    connected: this.connectedHost && this.connectedHost.ip === h.ip,
+                    portSummary: scanned ? h.ports.map(p => p.port).join(',') : ''
+                };
+            })
+        };
+    }
+
+    _generateFiles(host, env, difficulty) {
+        const files = [
+            {
+                name: 'motd',
+                path: '/etc/motd',
+                size: 240,
+                content: `Welcome to ${host.hostname} (${host.os})`,
+                loot: null,
+                requiresRoot: false
+            }
+        ];
+
+        const value = (base) => base + difficulty * 18 + (host.isTarget ? 40 : 0);
+
+        files.push({
+            name: 'notes.txt',
+            path: '/home/user/notes.txt',
+            size: 1200,
+            content: host.isTarget
+                ? `ops log: patch delayed. backup on nas. wallet in /root.`
+                : `printer jam. leave default creds until monday.`,
+            loot: { type: 'intel', value: value(12), name: `${host.hostname} notes` },
+            requiresRoot: false
+        });
+
+        if (host.isTarget) {
+            const envLoot = {
+                residential: { name: 'family-docs.zip', path: '/home/user/docs.zip', type: 'personal', content: 'tax forms + saved wifi PSK' },
+                corporate: { name: 'payroll.csv', path: '/opt/hr/payroll.csv', type: 'database', content: 'employee salaries, routing numbers' },
+                government: { name: 'clearance.db', path: '/var/secure/clearance.db', type: 'classified', content: 'personnel clearance roster' },
+                datacenter: { name: 'tenant-keys.json', path: '/var/lib/cloud/keys.json', type: 'creds', content: 'customer API keys' },
+                military: { name: 'op-order.bin', path: '/opt/cmd/op-order.bin', type: 'classified', content: 'redacted movement table' }
+            };
+            const pack = envLoot[env] || envLoot.corporate;
+            files.push({
+                name: pack.name,
+                path: pack.path,
+                size: 48000 + difficulty * 1000,
+                content: pack.content,
+                loot: { type: pack.type, value: value(70), name: pack.name },
+                requiresRoot: false
+            });
+            files.push({
+                name: 'wallet.dat',
+                path: '/root/wallet.dat',
+                size: 8192,
+                content: 'cold wallet shard -- fence on the market',
+                loot: { type: 'crypto', value: value(110), name: `${host.hostname} wallet` },
+                requiresRoot: true
+            });
+            files.push({
+                name: 'shadow',
+                path: '/etc/shadow',
+                size: 4096,
+                content: 'root:hkos$hash: see hashdump',
+                loot: { type: 'hashes', value: value(30), name: `${host.hostname} shadow` },
+                requiresRoot: true
+            });
+        }
+
+        return files;
+    }
+
     reset() {
         this.activeNetwork = null;
         this.connectedHost = null;
         this.connectedPort = null;
         this.scannedHosts = [];
         this.nmappedHosts = {};
+        this.freelanceMode = false;
+        this.dumpedHashes = [];
     }
 
     // --- Helpers ---
@@ -388,7 +557,9 @@ export default class NetworkSimulator {
             connectedHost: this.connectedHost ? this.connectedHost.ip : null,
             connectedPortNumber: this.connectedPort ? this.connectedPort.port : null,
             scannedHosts: this.scannedHosts,
-            nmappedHosts: this.nmappedHosts
+            nmappedHosts: this.nmappedHosts,
+            freelanceMode: this.freelanceMode,
+            dumpedHashes: this.dumpedHashes
         };
     }
 
@@ -397,6 +568,8 @@ export default class NetworkSimulator {
         this.activeNetwork = data.activeNetwork || null;
         this.scannedHosts = data.scannedHosts || [];
         this.nmappedHosts = data.nmappedHosts || {};
+        this.freelanceMode = !!data.freelanceMode;
+        this.dumpedHashes = data.dumpedHashes || [];
 
         // Reconnect to host if applicable
         if (data.connectedHost && this.activeNetwork) {

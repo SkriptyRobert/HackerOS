@@ -381,28 +381,16 @@ export default class NPCPanel {
 
     _loadAndDisplayAvatar(npc) {
         this.avatarContainer.removeAll(true);
-        if (!npc.avatarSvg) return;
+        if (!npc.handle) return;
 
-        // Create an HTML Image from SVG string, map to Phaser Texture at runtime
-        const texKey = 'npc_avatar_' + npc.handle;
+        const texKey = 'avatar_' + npc.handle.toLowerCase();
 
+        // Use the preloaded texture from BootScene
         if (this.scene.textures.exists(texKey)) {
             const img = this.scene.add.image(0, 0, texKey).setOrigin(0, 0).setDisplaySize(40, 40);
             this.avatarContainer.add(img);
         } else {
-            // Encode the raw SVG to base64 Data URI
-            const encoded = btoa(unescape(encodeURIComponent(npc.avatarSvg)));
-            const dataUri = 'data:image/svg+xml;base64,' + encoded;
-
-            this.scene.load.svg(texKey, dataUri, { width: 100, height: 100 });
-            this.scene.load.once(`filecomplete-svg-${texKey}`, () => {
-                if (!this.scene || !this.scene.textures) return; // Scene might have changed
-                const img = this.scene.add.image(0, 0, texKey).setOrigin(0, 0).setDisplaySize(40, 40);
-                // Clear any old avatar and add new one
-                this.avatarContainer.removeAll(true);
-                this.avatarContainer.add(img);
-            });
-            this.scene.load.start(); // Start dynamic load
+            console.warn(`Avatar texture not found: ${texKey}`);
         }
     }
 }

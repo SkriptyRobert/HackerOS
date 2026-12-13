@@ -1,6 +1,7 @@
 import TerminalUI from '../ui/TerminalUI.js';
 import TerminalCommands from '../systems/TerminalCommands.js';
 import NPCPanel from '../ui/NPCPanel.js';
+import { addBackdrop } from '../ui/SceneBackdrop.js';
 
 /**
  * TerminalScene v3 – Responsive layout, intel dossier sidebar.
@@ -13,8 +14,9 @@ export default class TerminalScene extends Phaser.Scene {
     }
 
     create() {
-        this.cameras.main.setBackgroundColor('#0a0a0a');
+        this.cameras.main.setBackgroundColor('#020403');
         this.cameras.main.fadeIn(300);
+        addBackdrop(this, 'bg_terminal', 0.5);
 
         const systems = this.registry.get('systems');
         this.economy = systems.economy;
@@ -54,8 +56,13 @@ export default class TerminalScene extends Phaser.Scene {
         this.inputBuffer = '';
 
         this._createInputHandler();
-        this.terminal.addLine('[HackerOS Terminal v3.0]', '#00aa00');
-        this.terminal.addLine('Type "help" for available commands.', '#00aa00');
+        this.terminal.addLine('[HackerOS Terminal v3.1]', '#00aa00');
+        this.terminal.addLine('Type "help" for commands. Shell unlocks after a successful attack.', '#00aa00');
+
+        if (this.registry.get('autoProbe')) {
+            this.registry.set('autoProbe', false);
+            this.time.delayedCall(200, () => this.commands.execute('probe corporate'));
+        }
 
         this._showQuestReminder();
         this._showThreatReminder();
@@ -79,7 +86,7 @@ export default class TerminalScene extends Phaser.Scene {
     _createScanlines(w, h) {
         const gfx = this.add.graphics();
         gfx.setDepth(200);
-        gfx.setAlpha(0.04);
+        gfx.setAlpha(0.07);
         for (let y = 0; y < h; y += 3) {
             gfx.fillStyle(0x000000, 1);
             gfx.fillRect(0, y, w, 1);
@@ -95,12 +102,15 @@ export default class TerminalScene extends Phaser.Scene {
         if (!this.scene.isActive()) return;
         if (this.terminal.isProcessing) return;
 
+        const sm = this.systems?.soundManager;
+
         if (event.key === 'Enter') {
             const cmd = this.inputBuffer.trim();
             if (cmd) {
                 this.commandHistory.push(cmd);
                 this.historyIndex = this.commandHistory.length;
             }
+            if (sm) sm.playSFX('connect');
             this.commands.execute(cmd);
             this.inputBuffer = '';
             this.terminal.updateInputText('');
@@ -136,6 +146,7 @@ export default class TerminalScene extends Phaser.Scene {
             if (this.inputBuffer.length < 60) {
                 this.inputBuffer += event.key;
                 this.terminal.updateInputText(this.inputBuffer);
+                if (sm) sm.playSFX('keystroke');
                 if (this.mobileInput && this.mobileInput.value !== this.inputBuffer) {
                     this.mobileInput.value = this.inputBuffer;
                 }
@@ -334,6 +345,11 @@ export default class TerminalScene extends Phaser.Scene {
             this.emitter.off('npc-message', undefined, this);
             this.emitter.off('quest-updated', undefined, this);
             this.emitter.off('quest-completed', undefined, this);
+        }
+
+        // Cleanup terminal UI
+        if (this.terminal) {
+            this.terminal.destroy();
         }
 
         // Cleanup mobile input workaround

@@ -1,4 +1,5 @@
-import Button from '../ui/Button.js';
+import Button from './Button.js';
+import { addBackdrop } from './SceneBackdrop.js';
 
 /**
  * Handles all UI rendering for the Upgrade Shop.
@@ -13,8 +14,9 @@ export default class UpgradeUI {
     }
 
     create() {
+        addBackdrop(this.scene, 'bg_desktop', 0.4);
         this.bg = this.scene.add.graphics();
-        this.bg.fillStyle(0x050505, 0.98);
+        this.bg.fillStyle(0x050505, 0.9);
         this.bg.fillRect(10, 10, 780, 580);
         this.bg.lineStyle(2, 0x00ff00, 0.6);
         this.bg.strokeRect(10, 10, 780, 580);

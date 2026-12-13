@@ -4,6 +4,8 @@ import TerminalScene from './scenes/TerminalScene.js';
 import MissionScene from './scenes/MissionScene.js';
 import UpgradeScene from './scenes/UpgradeScene.js';
 import MessengerScene from './scenes/MessengerScene.js';
+import MarketScene from './scenes/MarketScene.js';
+import LootSystem from './systems/LootSystem.js';
 import EconomySystem from './systems/EconomySystem.js';
 import ReputationSystem from './systems/ReputationSystem.js';
 import MissionSystem from './systems/MissionSystem.js';
@@ -35,6 +37,7 @@ const soundManager = new SoundManager();
 const performanceTracker = new PerformanceTracker(emitter);
 const globalState = new GlobalState(emitter);
 const factionSystem = new FactionSystem(emitter);
+const loot = new LootSystem(emitter);
 
 // Link QuestTracker to NetworkSimulator for detective quests
 questTracker.networkSim = networkSim;
@@ -67,6 +70,7 @@ function saveGame() {
             npcSystem: npcSystem.serialize(),
             globalState: globalState.serialize(),
             factionSystem: factionSystem.serialize(),
+            loot: loot.serialize(),
             performanceTracker: performanceTracker.serialize(),
             savedAt: Date.now()
         };
@@ -129,6 +133,7 @@ function loadGame() {
             ['npcSystem', npcSystem, data.npcSystem],
             ['globalState', globalState, data.globalState],
             ['factionSystem', factionSystem, data.factionSystem],
+            ['loot', loot, data.loot],
             ['performanceTracker', performanceTracker, data.performanceTracker]
         ];
 
@@ -179,7 +184,7 @@ const config = {
     backgroundColor: '#0a0a0a',
     disableVisibilityChange: true,
     autoFocus: true,
-    scene: [BootScene, DesktopScene, TerminalScene, MissionScene, UpgradeScene, MessengerScene],
+    scene: [BootScene, DesktopScene, TerminalScene, MissionScene, UpgradeScene, MessengerScene, MarketScene],
     physics: {
         default: 'arcade',
         arcade: { debug: false }
@@ -208,6 +213,7 @@ game.registry.set('systems', {
     npcSystem,
     globalState,
     factionSystem,
+    loot,
     soundManager,
     performanceTracker,
     emitter

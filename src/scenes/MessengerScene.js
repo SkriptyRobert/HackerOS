@@ -15,8 +15,11 @@ export default class MessengerScene extends Phaser.Scene {
         // Mark messages as read
         this.npcSystem.markAllRead();
 
-        // Background
         this.add.rectangle(width / 2, height / 2, width, height, 0x0a0a0a);
+        if (this.textures.exists('bg_desktop')) {
+            this.add.image(width / 2, height / 2, 'bg_desktop').setDisplaySize(width, height).setAlpha(0.35);
+            this.add.rectangle(width / 2, height / 2, width, height, 0x000000, 0.45);
+        }
 
         // Header bar
         this.add.rectangle(width / 2, 25, width, 50, 0x111111);
@@ -37,26 +40,44 @@ export default class MessengerScene extends Phaser.Scene {
         backBtn.on('pointerout', () => backBtn.setColor('#888888'));
         backBtn.on('pointerdown', () => this.scene.start('DesktopScene'));
 
+        // Scroll state
+        this.scrollY = 0;
+        this.maxScrollY = 0;
+
         // Render messages
         this._renderMessages(width, height);
+
+        // Mouse wheel scrolling
+        this.input.on('wheel', (pointer, gameObjects, deltaX, deltaY) => {
+            this.scrollY = Phaser.Math.Clamp(this.scrollY + deltaY * 0.5, 0, this.maxScrollY);
+            this._renderMessages(width, height);
+        });
     }
 
     _renderMessages(width, height) {
+        // Destroy old dynamic elements on re-render (scroll)
+        if (this._msgElements) {
+            this._msgElements.forEach(el => el.destroy());
+        }
+        this._msgElements = [];
+
         const groups = this.npcSystem.getGroupedHistory();
         const npcIds = Object.keys(groups);
 
         if (npcIds.length === 0) {
-            this.add.text(width / 2, height / 2, 'No messages yet.\nComplete quests to receive intel.', {
+            const t = this.add.text(width / 2, height / 2, 'No messages yet.\nComplete quests to receive intel.', {
                 fontFamily: '"Courier New", monospace',
                 fontSize: '16px',
                 color: '#555555',
                 align: 'center'
             }).setOrigin(0.5);
+            this._msgElements.push(t);
             return;
         }
 
-        // Scrollable message area
-        let y = 70;
+        const topBound = 55;
+        const bottomBound = height - 40;
+        let y = 70 - this.scrollY;
         const leftMargin = 20;
         const maxWidth = width - 40;
 
@@ -64,56 +85,62 @@ export default class MessengerScene extends Phaser.Scene {
             const group = groups[npcId];
             const npc = group.npc;
 
-            // Render Avatar (asynchronously logic)
-            this._loadAndDisplayAvatar(npc, leftMargin, y, 40);
-
-            // NPC header
-            this.add.text(leftMargin + 50, y, `── ${npc.handle} [${npc.role}] ──`, {
-                fontFamily: '"Courier New", monospace',
-                fontSize: '14px',
-                color: npc.themeColor || '#00ff00',
-                fontStyle: 'bold'
-            });
+            // NPC header (only render if visible)
+            if (y > topBound - 30 && y < bottomBound) {
+                this._loadAndDisplayAvatar(npc, leftMargin, y, 40);
+                const h = this.add.text(leftMargin + 50, y, `── ${npc.handle} [${npc.role}] ──`, {
+                    fontFamily: '"Courier New", monospace',
+                    fontSize: '14px',
+                    color: npc.themeColor || '#00ff00',
+                    fontStyle: 'bold'
+                });
+                this._msgElements.push(h);
+            }
             y += 24;
 
-            // Messages
-            for (const msg of group.messages.slice(-8)) { // Show last 8 per NPC
-                const timeStr = new Date(msg.timestamp).toLocaleTimeString('en-US', {
-                    hour: '2-digit',
-                    minute: '2-digit'
-                });
+            // Messages (show last 12 per NPC)
+            for (const msg of group.messages.slice(-12)) {
+                if (y > topBound - 10 && y < bottomBound) {
+                    const timeStr = new Date(msg.timestamp).toLocaleTimeString('en-US', {
+                        hour: '2-digit',
+                        minute: '2-digit'
+                    });
 
-                const prefix = `[${timeStr}] <${npc.handle}> `;
-                this.add.text(leftMargin + 50, y, prefix, {
-                    fontFamily: '"Courier New", monospace',
-                    fontSize: '12px',
-                    color: npc.themeColor || '#00ff00'
-                });
+                    const prefix = `[${timeStr}] <${npc.handle}> `;
+                    const pTxt = this.add.text(leftMargin + 50, y, prefix, {
+                        fontFamily: '"Courier New", monospace',
+                        fontSize: '12px',
+                        color: npc.themeColor || '#00ff00'
+                    });
+                    this._msgElements.push(pTxt);
 
-                this.add.text(leftMargin + 50 + prefix.length * 7.2, y, msg.text, {
-                    fontFamily: '"Courier New", monospace',
-                    fontSize: '12px',
-                    color: '#cccccc',
-                    wordWrap: { width: maxWidth - 50 - prefix.length * 7.2 - 20 }
-                });
-
+                    const mTxt = this.add.text(leftMargin + 50 + prefix.length * 7.2, y, msg.text, {
+                        fontFamily: '"Courier New", monospace',
+                        fontSize: '12px',
+                        color: '#cccccc',
+                        wordWrap: { width: maxWidth - 50 - prefix.length * 7.2 - 20 }
+                    });
+                    this._msgElements.push(mTxt);
+                }
                 y += 22;
-
-                // Stop if we're running out of screen
-                if (y > height - 40) break;
             }
 
-            y += 20; // Extra padding between NPCs to account for avatar height if few messages
-            if (y > height - 40) break;
+            y += 20;
         }
 
-        // Input area at bottom (cosmetic – no real input)
-        this.add.rectangle(width / 2, height - 20, width, 40, 0x111111);
-        this.add.text(leftMargin, height - 28, '> Messages are read-only. NPCs contact you automatically.', {
+        // Track total content height for scroll bounds
+        const totalContentHeight = y + this.scrollY - 70;
+        this.maxScrollY = Math.max(0, totalContentHeight - (bottomBound - 70));
+
+        // Bottom bar
+        const bar = this.add.rectangle(width / 2, height - 20, width, 40, 0x111111);
+        this._msgElements.push(bar);
+        const hint = this.add.text(leftMargin, height - 28, '> Messages are read-only. NPCs contact you automatically.' + (this.maxScrollY > 0 ? ' [Scroll to see more]' : ''), {
             fontFamily: '"Courier New", monospace',
             fontSize: '11px',
             color: '#555555'
         });
+        this._msgElements.push(hint);
     }
 
     shutdown() {
@@ -121,21 +148,13 @@ export default class MessengerScene extends Phaser.Scene {
     }
 
     _loadAndDisplayAvatar(npc, x, y, size) {
-        if (!npc.avatarSvg) return;
+        if (!npc.handle) return;
 
-        const texKey = 'npc_avatar_' + npc.handle;
+        const texKey = 'avatar_' + npc.handle;
         if (this.textures.exists(texKey)) {
             this.add.image(x, y, texKey).setOrigin(0, 0).setDisplaySize(size, size);
         } else {
-            const encoded = btoa(unescape(encodeURIComponent(npc.avatarSvg)));
-            const dataUri = 'data:image/svg+xml;base64,' + encoded;
-
-            this.load.svg(texKey, dataUri, { width: 100, height: 100 });
-            this.load.once(`filecomplete-svg-${texKey}`, () => {
-                if (!this.scene) return;
-                this.add.image(x, y, texKey).setOrigin(0, 0).setDisplaySize(size, size);
-            });
-            this.load.start();
+            console.warn(`Avatar texture not found: ${texKey}`);
         }
     }
 }

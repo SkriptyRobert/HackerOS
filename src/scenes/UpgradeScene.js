@@ -19,6 +19,7 @@ export default class UpgradeScene extends Phaser.Scene {
         this.upgradeSystem = systems.upgrades;
         this.toolSystem = systems.tools;
         this.emitter = systems.emitter;
+        this.systems = systems;
 
         this.ui = new UpgradeUI(this);
         this.ui.create();

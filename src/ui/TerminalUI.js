@@ -29,6 +29,7 @@ export default class TerminalUI {
         this._createBackground();
         this._createInputArea();
         this._createProgressBar();
+        this._createXPBar();
         this._createThreatTimer();
     }
 
@@ -125,6 +126,69 @@ export default class TerminalUI {
         this.progressBar.percentText.setVisible(false);
     }
 
+    _createXPBar() {
+        const textX = this.x + 130;
+        const textY = this.y + 9;
+
+        this.xpText = this.scene.add.text(textX, textY, '', {
+            fontFamily: '"Courier New", Courier, monospace',
+            fontSize: '11px',
+            color: '#00ccff',
+            fontStyle: 'bold'
+        }).setDepth(10);
+
+        this.xpBarFill = this.scene.add.graphics();
+        this.xpBarFill.setDepth(10);
+
+        this.updateXP();
+
+        // Listen for XP changes
+        const systems = this.scene.registry.get('systems');
+        if (systems && systems.emitter) {
+            this._boundUpdateXP = this.updateXP.bind(this);
+            systems.emitter.on('xp-changed', this._boundUpdateXP);
+            systems.emitter.on('level-up', this._boundUpdateXP);
+        }
+    }
+
+    updateXP() {
+        const systems = this.scene.registry.get('systems');
+        if (!systems || !systems.reputation) return;
+
+        const rep = systems.reputation;
+        const xp = rep.xp;
+        const xpNext = rep.xpToNext;
+        const level = rep.level;
+
+        const progress = Math.min(1, xp / xpNext);
+
+        // Update text first
+        this.xpText.setText(`LVL ${level} [${Math.floor(progress * 100)}%]`);
+
+        // Position bar after text
+        const textW = this.xpText.width;
+        const barX = this.x + 130 + textW + 10;
+        const barY = this.y + 11;
+
+        // Window controls start at this.width - 55. Add padding.
+        const maxBarRight = this.x + this.width - 70;
+        const barW = Math.max(10, maxBarRight - barX);
+        const xpH = 6;
+
+        this.xpBarFill.clear();
+
+        // Background for the bar itself
+        this.xpBarFill.fillStyle(0x003300, 0.4);
+        this.xpBarFill.fillRect(barX, barY, barW, xpH);
+        this.xpBarFill.lineStyle(1, 0x00ff00, 0.2);
+        this.xpBarFill.strokeRect(barX, barY, barW, xpH);
+
+        if (progress > 0) {
+            this.xpBarFill.fillStyle(0x00ccff, 0.7);
+            this.xpBarFill.fillRect(barX + 1, barY + 1, Math.floor((barW - 2) * progress), xpH - 2);
+        }
+    }
+
     _createThreatTimer() {
         this.threatTimerText = this.scene.add.text(
             this.x + this.width / 2,
@@ -145,8 +209,32 @@ export default class TerminalUI {
     }
 
     addLine(text, color = '#00ff00') {
-        this.outputLines.push({ text, color });
-        if (this.outputLines.length > this.maxHistory) {
+        const charWidth = 7.2;
+        const padding = 24;
+        const maxChars = Math.max(10, Math.floor((this.width - padding) / charWidth) - 4);
+
+        const rawLines = String(text).split('\n');
+        let linesAdded = 0;
+
+        for (const rawLine of rawLines) {
+            let currentLine = rawLine;
+            while (currentLine.length > maxChars) {
+                let breakIdx = currentLine.lastIndexOf(' ', maxChars);
+                if (breakIdx === -1 || breakIdx === 0) {
+                    breakIdx = maxChars; // Force break
+                }
+                const chunk = currentLine.substring(0, breakIdx);
+                this.outputLines.push({ text: chunk, color });
+                linesAdded++;
+                currentLine = '  ' + currentLine.substring(breakIdx).trimStart();
+            }
+            if (currentLine || rawLine === '') {
+                this.outputLines.push({ text: currentLine, color });
+                linesAdded++;
+            }
+        }
+
+        while (this.outputLines.length > this.maxHistory) {
             this.outputLines.shift();
         }
 
@@ -155,7 +243,7 @@ export default class TerminalUI {
             this.renderOutput();
         } else {
             // If the user scrolled up, keep them at that relative position
-            this.scrollOffset++;
+            this.scrollOffset += linesAdded;
             // Don't let scroll offset exceed the number of hidden lines at the top
             const maxScroll = Math.max(0, this.outputLines.length - this.maxVisibleLines);
             this.scrollOffset = Math.min(this.scrollOffset, maxScroll);
@@ -170,8 +258,7 @@ export default class TerminalUI {
             const t = this.scene.add.text(this.x + 12, 0, '', {
                 fontFamily: '"Courier New", Courier, monospace',
                 fontSize: '12px',
-                color: '#00ff00',
-                wordWrap: { width: this.width - 24 }
+                color: '#00ff00'
             });
             this.outputTextObjects.push(t);
         }
@@ -252,5 +339,21 @@ export default class TerminalUI {
         const color = msg.color || '#00ff00';
         const prefix = `[${msg.handle}]`;
         this.addLine(`${prefix} ${msg.text}`, color);
+    }
+
+    destroy() {
+        // Remove event listeners
+        const systems = this.scene.registry.get('systems');
+        if (systems && systems.emitter && this._boundUpdateXP) {
+            systems.emitter.off('xp-changed', this._boundUpdateXP);
+            systems.emitter.off('level-up', this._boundUpdateXP);
+        }
+
+        // Destroy Phaser objects
+        if (this.xpText) this.xpText.destroy();
+        if (this.xpBarFill) this.xpBarFill.destroy();
+        if (this.progressBar) this.progressBar.destroy();
+        // (Other visuals like bg, input text etc would be destroyed by scene shutdown,
+        // but it's good practice to be explicit if they are tracked)
     }
 }

@@ -121,10 +121,10 @@ export const UPGRADE_DEFINITIONS = {
 export const DIFFICULTY_THRESHOLDS = {
     1: { cpu: 0, ram: 0, network: 0, label: 'Easy' },
     2: { cpu: 2, ram: 1, network: 1, label: 'Medium' },
-    3: { cpu: 4, ram: 3, network: 2, label: 'Hard' },
-    4: { cpu: 6, ram: 5, network: 4, label: 'Expert' },
-    5: { cpu: 8, ram: 7, network: 6, label: 'Military' },
-    6: { cpu: 9, ram: 8, network: 7, label: 'Government' },
-    7: { cpu: 10, ram: 9, network: 8, label: 'Top Secret' },
-    8: { cpu: 10, ram: 10, network: 10, label: 'Legendary' }
+    3: { cpu: 3, ram: 2, network: 2, label: 'Hard' },
+    4: { cpu: 4, ram: 3, network: 3, label: 'Expert' },
+    5: { cpu: 6, ram: 5, network: 4, label: 'Military' },
+    6: { cpu: 8, ram: 7, network: 6, label: 'Government' },
+    7: { cpu: 9, ram: 8, network: 7, label: 'Top Secret' },
+    8: { cpu: 10, ram: 10, network: 9, label: 'Legendary' }
 };

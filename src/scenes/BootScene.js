@@ -9,14 +9,24 @@ export default class BootScene extends Phaser.Scene {
 
     preload() {
         // Load assets
-        this.load.image('bg_desktop', 'assets/bg_desktop.png');
-        this.load.image('bg_terminal', 'assets/bg_terminal.png');
-        this.load.image('bg_mission', 'assets/bg_mission.png');
+        this.load.image('bg_desktop', 'assets/bg_desktop.jpg');
+        this.load.image('bg_terminal', 'assets/bg_terminal.jpg');
+        this.load.image('bg_mission', 'assets/bg_mission.jpg');
         this.load.svg('icon_terminal', 'assets/icon_terminal.svg');
         this.load.svg('icon_upgrade', 'assets/icon_upgrade.svg');
         this.load.svg('icon_mission', 'assets/icon_contracts.svg');
         this.load.svg('icon_messenger', 'assets/icon_messenger.svg');
-        this.load.svg('icon_intel', 'assets/icon_intel.svg'); // New intel toggle
+        this.load.svg('icon_intel', 'assets/icon_intel.svg');
+        this.load.image('icon_loot', 'assets/icon_loot.jpg');
+        this.load.image('icon_market', 'assets/icon_market.jpg');
+        this.load.image('icon_netmap', 'assets/icon_netmap.jpg');
+
+        // Preload NPC avatars (generated earlier)
+        this.load.image('avatar_z3r0c00l', 'assets/npc_z3r0c00l.png');
+        this.load.image('avatar_ph4ntom', 'assets/npc_ph4ntom.png');
+        this.load.image('avatar_n1ghtshade', 'assets/npc_n1ghtshade.png');
+        this.load.image('avatar_sp3ctr3', 'assets/npc_sp3ctr3.png');
+        this.load.image('avatar_gh0st', 'assets/npc_gh0st.png');
 
         // Handle missing assets gracefully
         this.load.on('loaderror', (fileObj) => {
@@ -41,7 +51,7 @@ export default class BootScene extends Phaser.Scene {
         });
 
         // Icon placeholders
-        const icons = ['icon_terminal', 'icon_upgrade', 'icon_mission', 'icon_messenger'];
+        const icons = ['icon_terminal', 'icon_upgrade', 'icon_mission', 'icon_messenger', 'icon_loot', 'icon_market', 'icon_netmap'];
         icons.forEach(key => {
             if (!this.textures.exists(key)) {
                 const g = this.add.graphics();

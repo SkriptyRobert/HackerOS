@@ -107,7 +107,7 @@ export default class ToolSystem {
                 baseCost: 600,
                 upgradeCost: 450,
                 costMultiplier: 1.9,
-                unlockLevel: 4,
+                unlockLevel: 2,
                 command: 'webaudit'
             },
             tor: {
@@ -159,7 +159,7 @@ export default class ToolSystem {
                 baseCost: 450,
                 upgradeCost: 350,
                 costMultiplier: 1.8,
-                unlockLevel: 5,
+                unlockLevel: 3,
                 command: 'encrypt'
             }
         };

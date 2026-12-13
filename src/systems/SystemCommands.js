@@ -19,20 +19,15 @@ export default class SystemCommands {
     }
 
     help() {
-        this.ui.addLine('┌── HACKING COMMANDS ────────────────┐', '#00aa00');
-        this.ui.addLine('│ nmap, bruteforce, crack, sniff,    │', '#00aa00');
-        this.ui.addLine('│ exploit, wifi-crack, sqlinject,    │', '#00aa00');
-        this.ui.addLine('│ webaudit, download, upload,        │', '#00aa00');
-        this.ui.addLine('│ implant, encrypt                   │', '#00aa00');
-        this.ui.addLine('├── NETWORK INVESTIGATION ───────────┤', '#00ccff');
-        this.ui.addLine('│ scan, connect, lookup, whois,      │', '#00ccff');
-        this.ui.addLine('│ attack, anonymize, vpn-connect,    │', '#00ccff');
-        this.ui.addLine('│ portscan (alias for nmap)          │', '#00ccff');
-        this.ui.addLine('├── SYSTEM ─────────────────────────-┤', '#888888');
-        this.ui.addLine('│ status, stats quest, tools, help,  │', '#888888');
-        this.ui.addLine('│ clear, back, approach <mode>       │', '#888888');
-        this.ui.addLine('│ Modes: aggressive/stealth/balanced │', '#888888');
-        this.ui.addLine('└───────────────────────────────────-┘', '#00aa00');
+        this.ui.addLine('--- HACKING ---', '#00aa00');
+        this.ui.addLine('nmap bruteforce crack sniff exploit wifi-crack sqlinject webaudit', '#00aa00');
+        this.ui.addLine('download upload implant encrypt anonymize vpn-connect', '#00aa00');
+        this.ui.addLine('--- RECON ---', '#00ccff');
+        this.ui.addLine('scan connect lookup whois attack disconnect searchsploit netmap probe', '#00ccff');
+        this.ui.addLine('--- SHELL (after attack) ---', '#ffcc00');
+        this.ui.addLine('ls cat hashdump loot', '#ffcc00');
+        this.ui.addLine('--- SYSTEM ---', '#888888');
+        this.ui.addLine('status stats quest tools help clear back abandon approach', '#888888');
     }
 
     status() {

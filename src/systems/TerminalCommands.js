@@ -1,5 +1,6 @@
 import NetworkCommands from './NetworkCommands.js';
 import SystemCommands from './SystemCommands.js';
+import ShellCommands from './ShellCommands.js';
 
 /**
  * TerminalCommands - Handles execution of hacking and system commands.
@@ -23,6 +24,8 @@ export default class TerminalCommands {
 
         this.netCmds = new NetworkCommands(scene, ui, systems);
         this.sysCmds = new SystemCommands(scene, ui, systems);
+        this.shellCmds = new ShellCommands(scene, ui, systems);
+        this.loot = systems.loot;
     }
 
     execute(cmdString) {
@@ -57,12 +60,12 @@ export default class TerminalCommands {
         // Dispatch
         if (['scan', 'connect', 'lookup', 'whois', 'attack', 'disconnect'].includes(resolved)) {
             this.netCmds[resolved](args);
+        } else if (['ls', 'cat', 'hashdump', 'searchsploit', 'netmap', 'loot', 'probe'].includes(resolved)) {
+            this.shellCmds[resolved](args);
         } else if (['help', 'status', 'tools', 'clear', 'back', 'abandon', 'stats', 'setApproach', 'crash'].includes(resolved)) {
             this.sysCmds[resolved === 'setApproach' ? 'setApproach' : resolved](args);
         } else if (this[resolved]) {
             this[resolved](args);
-        } else if (command === 'stats') {
-            this.sysCmds.stats(args);
         } else if (command === 'approach') {
             this.sysCmds.setApproach(args);
         } else {
@@ -121,6 +124,24 @@ export default class TerminalCommands {
             multiplier: this.upgradeSystem.getFileOpsMultiplier(),
             onComplete: () => {
                 this.ui.addLine(`[+] Download complete. Saved to /loot/`, '#00ff00');
+                const file = this.networkSim?.findFile(args);
+                if (file && file.loot && this.loot) {
+                    const host = this.networkSim.connectedHost;
+                    const item = this.loot.addItem({
+                        ...file.loot,
+                        name: file.loot.name || file.name,
+                        source: host ? host.hostname : 'exfil'
+                    });
+                    this.ui.addLine(`[+] Stashed ${item.name} (${item.value} cr on market)`, '#ffcc00');
+                } else if (this.loot) {
+                    this.loot.addItem({
+                        name: args,
+                        type: 'data',
+                        value: 25,
+                        source: this.networkSim?.connectedHost?.hostname || 'unknown'
+                    });
+                    this.ui.addLine('[+] Generic dump indexed in stash.', '#ffcc00');
+                }
                 this._validateQuest('download', args);
             },
             heat: 2

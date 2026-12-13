@@ -18,9 +18,9 @@ const TOOLS = {
     aircrack: { name: 'Aircrack-ng', baseCost: 350, unlockLevel: 2, installed: false, command: 'wifi-crack' },
     sqlmap: { name: 'SQLMap', baseCost: 400, unlockLevel: 2, installed: false, command: 'sqlinject' },
     metasploit: { name: 'Metasploit', baseCost: 500, unlockLevel: 3, installed: false, command: 'exploit' },
-    burpsuite: { name: 'Burp Suite', baseCost: 600, unlockLevel: 4, installed: false, command: 'webaudit' },
+    burpsuite: { name: 'Burp Suite', baseCost: 600, unlockLevel: 2, installed: false, command: 'webaudit' },
     rootkit: { name: 'Custom Rootkit', baseCost: 800, unlockLevel: 3, installed: false, command: 'implant' },
-    crypter: { name: 'File Crypter', baseCost: 450, unlockLevel: 5, installed: false, command: 'encrypt' },
+    crypter: { name: 'File Crypter', baseCost: 450, unlockLevel: 3, installed: false, command: 'encrypt' },
 };
 
 // ─── Quest Definitions (mirrors all quest files) ────────────────────────
