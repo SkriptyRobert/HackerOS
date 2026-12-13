@@ -76,7 +76,8 @@ export default class MissionScene extends Phaser.Scene {
 
         const callbacks = {
             onAccept: () => {
-                this.questTracker.acceptQuest(quest.id);
+                if (!this.questTracker.acceptQuest(quest.id)) return;
+                this.registry.get('systems').performanceTracker.startQuest();
                 this.registry.events.emit('save-game');
                 this._showActiveQuest();
             },
